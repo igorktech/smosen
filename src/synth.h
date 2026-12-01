@@ -1,7 +1,7 @@
 #ifndef SMOSEN_SYNTH_H
 #define SMOSEN_SYNTH_H
 
-#define SYNTH_VERSION "0.2.3"
+#define SYNTH_VERSION "0.3.0"
 
 #include "phoneme.h"
 #include <stddef.h>

@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="assets/logo.png" alt="smosen" width="480">
+  <img src="assets/logo-readme.png" alt="smosen" width="480">
 </p>
 
 <p align="center">
   <a href="src/tts.h"><img alt="C99" src="https://img.shields.io/badge/C-C99-242424?style=for-the-badge&logo=c&logoColor=white"></a>
-  <a href="src/synth.c"><img alt="Formant synthesis" src="https://img.shields.io/badge/synthesis-formant-e64b20?style=for-the-badge"></a>
+  <a href="src/synth.c"><img alt="Formant synthesis" src="https://img.shields.io/badge/synthesis-formant-981b2a?style=for-the-badge"></a>
   <a href="src/tts.c"><img alt="No heap allocation in the core" src="https://img.shields.io/badge/core-no_heap-477a64?style=for-the-badge"></a>
 </p>
 
@@ -23,6 +23,18 @@ make wav  # writes build/demo.wav
 make wav CONTROLS="--pitch 185 --speed 100"
 make check
 ```
+
+Optional desktop UI in `ui/ui.c` (raylib 5.5+ and pkg-config):
+
+```sh
+make ui
+./build/smosen-ui
+```
+
+Edit or paste text, adjust the four sliders, and press Play. Ctrl/Cmd + Enter
+plays; Esc stops. During playback, releasing a slider restarts the sentence
+with the new voice. The full-window red background follows speech energy. Reset voice restores
+the defaults. `make check-ui` tests editing; all C/C++ tests use `tests/test.h`.
 
 Four controls: **Pitch** (100–300 Hz), **Speed** (75–150%), **Mouth**
 (F1, 85–115%) and **Throat** (F2, 85–115%). Defaults: 185/100/100/100.

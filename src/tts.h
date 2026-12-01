@@ -55,9 +55,6 @@ typedef void (*tts_on_event)(const struct event *event, int t0, int t1,
 int tts_render(struct synth *s, const char *text, int16_t *out, int cap,
                tts_on_event callback, void *user);
 
-/* Saturate signed PCM to [-32768,32767], then convert to unsigned 8-bit PCM. */
-unsigned char tts_u8(int sample);
-
 #ifdef __cplusplus
 }
 #endif

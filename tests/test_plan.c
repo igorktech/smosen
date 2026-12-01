@@ -1,6 +1,6 @@
 /* Independent scan oracle for the cached planner. */
 #include "../src/synth_plan.c"
-#include <assert.h>
+#include "test.h"
 #include <stdio.h>
 static int oracle_vowel(const struct utt *u, int i, int d)
 {
@@ -161,7 +161,7 @@ static unsigned random_value(void)
     rng = rng * 1664525u + 1013904223u;
     return rng;
 }
-int main(void)
+static int test_plan(void)
 {
     struct utt u;
     struct voice v;
@@ -170,8 +170,8 @@ int main(void)
     int len[SYNTH_MAX_SEQ], segments = 0;
     synth_default_voice(&v);
     for (int i = 0; i < ROWS; i++)
-        assert(i == PH_AX || (synth_phones[i].flags & F_PAUSE) ||
-               synth_phones[i].f1 > 0);
+        TEST_ASSERT_TRUE(i == PH_AX || (synth_phones[i].flags & F_PAUSE) ||
+                         synth_phones[i].f1 > 0);
     for (int trial = 0; trial < 1000; trial++) {
         int n = trial < 8 ? SYNTH_MAX_SEQ
                           : 1 + (int)(random_value() % SYNTH_MAX_SEQ);
@@ -197,35 +197,43 @@ int main(void)
             ev[i].tune = (unsigned char)((value >> 24) % 3);
         }
         int total = synth_plan_utterance(&v, ev, n, &u, pr);
-        assert(total >= 0 && u.offset[0] == 0 && u.offset[n] == total);
+        TEST_ASSERT_TRUE(total >= 0 && u.offset[0] == 0 &&
+                         u.offset[n] == total);
         for (int i = 0; i < n; i++)
             len[i] = u.offset[i + 1] - u.offset[i];
         for (int i = 0; i < n; i++) {
             SegPos a, b;
             analyse(&u, i, &a);
             oracle_analyse(&u, i, &b);
-            assert(memcmp(&a, &b, sizeof a) == 0);
+            TEST_ASSERT_TRUE(memcmp(&a, &b, sizeof a) == 0);
             SegRun x = {0}, y = {0};
             speak_look(&u, i, a, u.ix[i], &x);
             oracle_look(&u, i, b, u.ix[i], &y);
-            assert(x.k == y.k && memcmp(&x.c, &y.c, sizeof x.c) == 0);
-            assert(x.next_index == y.next_index &&
-                   x.next_voiceless == y.next_voiceless);
-            assert(x.phrase_final == y.phrase_final &&
-                   x.next_coda == y.next_coda);
-            assert(x.next_dark_l == y.next_dark_l &&
-                   x.prev_index == y.prev_index);
-            assert(x.next_stress == y.next_stress && x.creak == y.creak &&
-                   x.cv_lead == y.cv_lead);
+            TEST_ASSERT_TRUE(x.k == y.k && memcmp(&x.c, &y.c, sizeof x.c) == 0);
+            TEST_ASSERT_TRUE(x.next_index == y.next_index &&
+                             x.next_voiceless == y.next_voiceless);
+            TEST_ASSERT_TRUE(x.phrase_final == y.phrase_final &&
+                             x.next_coda == y.next_coda);
+            TEST_ASSERT_TRUE(x.next_dark_l == y.next_dark_l &&
+                             x.prev_index == y.prev_index);
+            TEST_ASSERT_TRUE(x.next_stress == y.next_stress &&
+                             x.creak == y.creak && x.cv_lead == y.cv_lead);
             substrate_run(&u, i, &x);
             oracle_substrate(&u, len, i, &y);
-            assert(x.sub_v1 == y.sub_v1 && x.sub_v2 == y.sub_v2);
-            assert(x.sub_s1 == y.sub_s1 && x.sub_s2 == y.sub_s2);
-            assert(x.run_off == y.run_off && x.run_len == y.run_len);
+            TEST_ASSERT_TRUE(x.sub_v1 == y.sub_v1 && x.sub_v2 == y.sub_v2);
+            TEST_ASSERT_TRUE(x.sub_s1 == y.sub_s1 && x.sub_s2 == y.sub_s2);
+            TEST_ASSERT_TRUE(x.run_off == y.run_off && x.run_len == y.run_len);
             segments++;
         }
     }
     printf("cached planner matches scan oracle: 1000 phrases, %d segments\n",
            segments);
     return 0;
+}
+
+int main(void)
+{
+    TEST_VERIFY(test_plan);
+    printf("%d tests passed\n", tests_run);
+    return tests_failed != 0;
 }

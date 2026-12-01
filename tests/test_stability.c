@@ -1,5 +1,5 @@
 #include "../src/synth.h"
-#include <assert.h>
+#include "test.h"
 #include <fenv.h>
 #include <limits.h>
 #include <math.h>
@@ -8,15 +8,16 @@
 #include <string.h>
 
 static struct synth s;
-static int end, calls;
+static int end, calls, callback_failed;
 static void mark(int i, int a, int b, void *user)
 {
     (void)user;
-    assert(i == calls++ && a == end && b >= a);
+    if (!(i == calls++ && a == end && b >= a))
+        callback_failed = 1;
     end = b;
 }
 
-int main(void)
+static int test_stability(void)
 {
     struct event ev[PH_COUNT * 3];
     int n = 0, renders = 0;
@@ -54,19 +55,19 @@ int main(void)
             synth_init(&s, &v);
 
             int count = synth_measure(&v, ev, n);
-            assert(count > 0);
+            TEST_ASSERT_TRUE(count > 0);
             /* Clamping NaN may raise FE_INVALID; isolate exceptions from actual
              * DSP. */
-            assert(isfinite(s.v.jitter) && isfinite(s.v.oq) &&
-                   isfinite(s.v.gv));
+            TEST_ASSERT_TRUE(isfinite(s.v.jitter) && isfinite(s.v.oq) &&
+                             isfinite(s.v.gv));
             feclearexcept(FE_ALL_EXCEPT);
             int16_t *a = malloc((size_t)count * sizeof *a);
             int16_t *b = malloc((size_t)count * sizeof *b);
-            assert(a && b);
-            end = calls = 0;
+            TEST_ASSERT_TRUE(a && b);
+            end = calls = callback_failed = 0;
             s.on_phone = mark;
-            assert(synth_speak(&s, ev, n, a, count) == count);
-            assert(end == count && calls == n);
+            TEST_ASSERT_TRUE(synth_speak(&s, ev, n, a, count) == count);
+            TEST_ASSERT_TRUE(!callback_failed && end == count && calls == n);
             if (fetestexcept(FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW)) {
                 fprintf(stderr,
                         "nonfinite exception source=%d mode=%d flags=%d\n",
@@ -75,8 +76,8 @@ int main(void)
                 abort();
             }
             synth_reset(&s);
-            assert(synth_speak(&s, ev, n, b, count) == count);
-            assert(!memcmp(a, b, (size_t)count * sizeof *a));
+            TEST_ASSERT_TRUE(synth_speak(&s, ev, n, b, count) == count);
+            TEST_ASSERT_TRUE(!memcmp(a, b, (size_t)count * sizeof *a));
             if (fetestexcept(FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW)) {
                 fprintf(stderr,
                         "nonfinite exception source=%d mode=%d flags=%d\n",
@@ -92,4 +93,11 @@ int main(void)
     printf("%d deterministic, finite renders at %d Hz passed\n", renders,
            SYNTH_SAMPLE_RATE);
     return 0;
+}
+
+int main(void)
+{
+    TEST_VERIFY(test_stability);
+    printf("%d tests passed\n", tests_run);
+    return tests_failed != 0;
 }

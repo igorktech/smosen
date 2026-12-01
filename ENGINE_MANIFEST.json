@@ -1,5 +1,5 @@
 {
-  "version": "0.2.3",
+  "version": "0.3.0",
   "sha256": {
     "CMUDICT-LICENSE": "bd4ce8e44170a5f9f481310ca85c51de3c4f851a65e679b40e603b143bd3542a",
     "src/nrl.c": "6ad47c65643dd3ecc22c6e15db92cb054aed2f6968183505ebf555050e55d8c1",
@@ -8,13 +8,13 @@
     "src/phoneme.h": "f7119c8db3f72306ce3b5f47f0d44aba1a4c7a60f553eaa0780d563af5fe3d6a",
     "src/rules.inc": "476a7baee0b61461007c5ab7ff1a7a8c105c53a449a72def8ad557ee65cd249c",
     "src/synth.c": "c7cbca029e61c068f85692fdc04811a64b4d80455d2e32384ec47203ae468a93",
-    "src/synth.h": "dd01b98066e2a1ef47e596744f8c2fccdb1565224fe6b5c695808cf9a65a6469",
+    "src/synth.h": "5123d94c7769a302c0de12648581f2e33b74c862eaec85c0abc4141003ca84ca",
     "src/synth_internal.h": "b0353bfa91b79d8571f943f25500d7bdb9cffb2816cbf84cde2185963997cd1c",
     "src/synth_plan.c": "be8a7c51d2335e70cbbe5eebd4c3922dca44154693199ed97c556978ada76a31",
     "src/text.c": "5b36d52d0cd41e5732bd57c4c5a718a26ad548d1ab9050d5b0bac35135b2f2b0",
     "src/text.h": "ce726b04fdd20bce13fedd6183ef4c0c6c02fe019b601795203d5dbc1ef3aa0a",
-    "src/tts.c": "6bba3d6c5f359ac1621598bddca551a4ba472a22edb0e47d2ef72356e3f96b7e",
-    "src/tts.h": "1324bc3515233fd7090893ecdce853244a1f39b010541b7da46242fa110edb61",
+    "src/tts.c": "6bcf8f31391fce6cd836727cb71fedfa4c7b0c2f9716c94e99acffaf2ac6af7a",
+    "src/tts.h": "a18bdc0f925fca6e1bc2e176ea9ab83bee76f6706f67b1bd76c2b5d384106e75",
     "src/words.c": "6cff037057209737b3a717ecc003c3eea77349aafafb510db0c84d56be3a44c9",
     "src/words.h": "8a1de56b9e98fc3c71ed792f651b5dfb8dc2e925fbbf81ea5881f8dbfe6ba064"
   }

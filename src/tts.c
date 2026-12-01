@@ -113,12 +113,3 @@ int tts_speak(struct synth *s, const char *text, const struct voice *v,
     synth_init(s, &dv);
     return render(s, text, out, cap, NULL, NULL);
 }
-
-unsigned char tts_u8(int sample)
-{
-    if (sample < -32768)
-        sample = -32768;
-    if (sample > 32767)
-        sample = 32767;
-    return (unsigned char)((sample + 32768) / 256);
-}

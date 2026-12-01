@@ -6,3 +6,8 @@ If:
 CompileFlags:
   Remove: [-std=*]
   Add: [-std=c++11]
+---
+If:
+  PathMatch: (ui/ui\.c|tests/test_ui\.c)
+CompileFlags:
+  Add: [-I/opt/homebrew/include]

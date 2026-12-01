@@ -1,3 +1,4 @@
+#include "test.h"
 #include "../src/synth_plan.c"
 #include "../src/synth.c"
 #include "../src/tts.h"
@@ -72,19 +73,9 @@ static const char gettysburg[] =
     "that that nation might live. It is altogether fitting and proper that "
     "we should do this.";
 
-static int fails, runs;
 static struct synth syn;
 static int16_t pcm[16000 * 120];
 static unsigned char dict[WORDS_MAX_PH];
-
-static void check(int ok, const char *what)
-{
-    runs++;
-    if (!ok) {
-        printf("FAIL  %s\n", what);
-        fails++;
-    }
-}
 
 static const char *labels(const char *text)
 {
@@ -184,88 +175,79 @@ static int count_words(const char *s)
     return n;
 }
 
-static void test_pause_only_at_punctuation(void)
+static int test_pause_only_at_punctuation(void)
 {
-    check(pauses("hello world") == 1, "no pause between words");
-    check(pauses("hello, world") == 2, "one pause at a comma");
-    check(pauses("hello -- world!") == 1,
-          "dash is a word boundary, not a pause");
-    check(pauses("don't") == 1 && pauses("rock 'n' roll") == 1,
-          "apostrophe joins the word");
+    TEST_ASSERT_TRUE(pauses("hello world") == 1);
+    TEST_ASSERT_TRUE(pauses("hello, world") == 2);
+    TEST_ASSERT_TRUE(pauses("hello -- world!") == 1);
+    TEST_ASSERT_TRUE(pauses("don't") == 1 && pauses("rock 'n' roll") == 1);
+    return 0;
 }
 
-static void test_no_doubled_consonants(void)
+static int test_no_doubled_consonants(void)
 {
-    check(!words_find("STAMMER", dict) && !words_find("SNIFFLE", dict),
-          "test words go through the rules");
-    check(strstr(labels("stammer"), "M M") == 0, "stammer has one M");
-    check(strstr(labels("sniffle"), "F F") == 0, "sniffle has one F");
+    TEST_ASSERT_TRUE(!words_find("STAMMER", dict) &&
+                     !words_find("SNIFFLE", dict));
+    TEST_ASSERT_TRUE(strstr(labels("stammer"), "M M") == 0);
+    TEST_ASSERT_TRUE(strstr(labels("sniffle"), "F F") == 0);
+    return 0;
 }
 
-static void test_common_words_come_from_the_dictionary(void)
+static int test_common_words_come_from_the_dictionary(void)
 {
-    check(strcmp(labels("field"), "F IY1 L D SIL") == 0, "field");
-    check(strcmp(labels("ago"), "AX0 G OW1 SIL") == 0, "ago");
-    check(strcmp(labels("final"), "F AY1 N AX0 L SIL") == 0, "final");
-    check(strcmp(labels("created"), "K R IY0 EY1 T AX0 D SIL") == 0, "created");
+    TEST_ASSERT_TRUE(strcmp(labels("field"), "F IY1 L D SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("ago"), "AX0 G OW1 SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("final"), "F AY1 N AX0 L SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("created"), "K R IY0 EY1 T AX0 D SIL") == 0);
+    return 0;
 }
 
-static void test_dictionary_holds_forty_thousand_words(void)
+static int test_dictionary_holds_forty_thousand_words(void)
 {
-    check(strcmp(labels("information"), "IH2 N F ER0 M EY1 SH AX0 N SIL") == 0,
-          "information uses the measured frequent-word dictionary entry");
-    check(strcmp(labels("beautiful"), "B Y UW1 T AX0 F AX0 L SIL") == 0,
-          "beautiful (rank 1397)");
-    check(strcmp(labels("colors"), "K AH1 L ER0 Z SIL") == 0,
-          "colors (rank 2836)");
-    check(strcmp(labels("lovely"), "L AH1 V L IY0 SIL") == 0,
-          "lovely (rank 4836)");
-    check(words_find("RAINBOW", dict) != 0, "rainbow (rank 5612)");
-    check(strcmp(labels("singing"), "S IH1 NG IH0 NG SIL") == 0,
-          "singing (rank 6018)");
+    TEST_ASSERT_TRUE(
+        strcmp(labels("information"), "IH2 N F ER0 M EY1 SH AX0 N SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("beautiful"), "B Y UW1 T AX0 F AX0 L SIL") ==
+                     0);
+    TEST_ASSERT_TRUE(strcmp(labels("colors"), "K AH1 L ER0 Z SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("lovely"), "L AH1 V L IY0 SIL") == 0);
+    TEST_ASSERT_TRUE(words_find("RAINBOW", dict) != 0);
+    TEST_ASSERT_TRUE(strcmp(labels("singing"), "S IH1 NG IH0 NG SIL") == 0);
+    return 0;
 }
 
-static void test_apostrophes(void)
+static int test_apostrophes(void)
 {
-    check(strcmp(labels("don't"), "D OW1 N T SIL") == 0,
-          "don't is a dictionary word, not the rules' D AH1 N T");
-    check(strcmp(labels("aren't"), "AA1 R AX0 N T SIL") == 0,
-          "aren't is a dictionary word");
-    check(strcmp(labels("weren't"), "W ER1 AX0 N T SIL") == 0,
-          "weren't is in by rule though its rank is past the cut");
-    check(strcmp(labels("it's"), "IH0 T S SIL") == 0,
-          "it's is it, unstressed, then S");
-    check(strcmp(labels("boss's"), "B AA1 S IH0 Z SIL") == 0,
-          "'s after a sibilant is IH0 Z");
-    check(strcmp(labels("dog's"), "D AO1 G Z SIL") == 0,
-          "'s after a voiced sound is Z");
-    check(strcmp(labels("cat's"), "K AE1 T S SIL") == 0,
-          "'s after a voiceless sound is S");
+    TEST_ASSERT_TRUE(strcmp(labels("don't"), "D OW1 N T SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("aren't"), "AA1 R AX0 N T SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("weren't"), "W ER1 AX0 N T SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("it's"), "IH0 T S SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("boss's"), "B AA1 S IH0 Z SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("dog's"), "D AO1 G Z SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("cat's"), "K AE1 T S SIL") == 0);
+    return 0;
 }
 
-static void test_ing_suffix_is_unstressed_in_rule_words(void)
+static int test_ing_suffix_is_unstressed_in_rule_words(void)
 {
-    check(!words_find("CHIMING", dict) && !words_find("RAKING", dict),
-          "test -ing words go through the rules");
-    check(strcmp(labels("chiming"), "CH AY1 M IH0 NG SIL") == 0,
-          "a multisyllabic -ing suffix is unstressed");
-    check(strcmp(labels("raking"), "R EY1 K IH0 NG SIL") == 0,
-          "the rule is not specific to one sample word");
-    check(strcmp(labels("thing"), "TH IH1 NG SIL") == 0,
-          "a one-syllable word ending in ing keeps its stress");
-    check(strcmp(labels("enthrone"), "EH1 N TH R OW2 N SIL") == 0,
-          "other later full vowels keep secondary stress");
+    TEST_ASSERT_TRUE(!words_find("CHIMING", dict) &&
+                     !words_find("RAKING", dict));
+    TEST_ASSERT_TRUE(strcmp(labels("chiming"), "CH AY1 M IH0 NG SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("raking"), "R EY1 K IH0 NG SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("thing"), "TH IH1 NG SIL") == 0);
+    TEST_ASSERT_TRUE(strcmp(labels("enthrone"), "EH1 N TH R OW2 N SIL") == 0);
+    return 0;
 }
 
-static void test_function_words_are_unstressed(void)
+static int test_function_words_are_unstressed(void)
 {
-    check(strpbrk(labels("to the of and in that is for on with as are we our"),
-                  "12") == 0,
-          "function words carry no stress");
-    check(strstr(labels("nation"), "EY1") != 0, "content words keep theirs");
+    TEST_ASSERT_TRUE(
+        strpbrk(labels("to the of and in that is for on with as are we our"),
+                "12") == 0);
+    TEST_ASSERT_TRUE(strstr(labels("nation"), "EY1") != 0);
+    return 0;
 }
 
-static void test_speaking_rate(void)
+static int test_speaking_rate(void)
 {
     double sec, rate;
     int n;
@@ -276,8 +258,8 @@ static void test_speaking_rate(void)
     printf("      gettysburg: %d words, %.1f s, %.2f words/s "
            "(Duchin & Mysak 1987, young adults reading: 3.66, SD 0.62)\n",
            count_words(gettysburg), sec, rate);
-    check(rate >= 2.43 && rate <= 4.90,
-          "speaking rate within two SD of young adults reading aloud");
+    TEST_ASSERT_TRUE(rate >= 2.43 && rate <= 4.90);
+    return 0;
 }
 
 static double mean_f0(const int16_t *x, int n)
@@ -311,7 +293,7 @@ static double mean_f0(const int16_t *x, int n)
     return voiced ? sum / voiced : 0;
 }
 
-static void test_speaking_pitch_is_a_young_woman(void)
+static int test_speaking_pitch_is_a_young_woman(void)
 {
     int n = tts_speak(&syn, gettysburg, NULL, pcm, sizeof pcm / sizeof pcm[0]);
     double f0 = mean_f0(pcm, n);
@@ -320,11 +302,11 @@ static void test_speaking_pitch_is_a_young_woman(void)
         "      gettysburg mean F0 %.0f Hz (Awan & Scarpino 2004, women 18-30 "
         "reading: 218, SD 17)\n",
         f0);
-    check(f0 >= 201 && f0 <= 235,
-          "mean speaking F0 within one SD of young women reading aloud");
+    TEST_ASSERT_TRUE(f0 >= 201 && f0 <= 235);
+    return 0;
 }
 
-static void test_f0_follows_the_fujisaki_accent_response(void)
+static int test_f0_follows_the_fujisaki_accent_response(void)
 {
     static struct synth s;
     static const int ms[] = {25, 50, 100, 200};
@@ -344,12 +326,11 @@ static void test_f0_follows_the_fujisaki_accent_response(void)
                "%.1f)\n",
                ms[k], s.f0_smooth, want);
     }
-    check(worst <= 1.0,
-          "F0 step response within 1 Hz of Fujisaki & Hirose 1984, "
-          "beta 20/s");
+    TEST_ASSERT_TRUE(worst <= 1.0);
+    return 0;
 }
 
-static void test_long_text_is_not_cut(void)
+static int test_long_text_is_not_cut(void)
 {
     static char text[sizeof gettysburg * 3];
     int one, three;
@@ -361,73 +342,60 @@ static void test_long_text_is_not_cut(void)
     strcat(text, " ");
     strcat(text, gettysburg);
     three = tts_speak(&syn, text, NULL, NULL, 0);
-    check(three > 2 * one, "three passages render longer than two");
-    check(tts_speak(&syn, gettysburg, NULL, pcm, sizeof pcm / sizeof pcm[0]) ==
-              one,
-          "size pass and render pass agree");
+    TEST_ASSERT_TRUE(three > 2 * one);
+    TEST_ASSERT_TRUE(tts_speak(&syn, gettysburg, NULL, pcm,
+                               sizeof pcm / sizeof pcm[0]) == one);
+    return 0;
 }
 
-static void test_rule9_looks_past_a_sonorant(void)
+static int test_rule9_looks_past_a_sonorant(void)
 {
-    check(dur_of("B EH1 N D SIL", 1) > dur_of("B EH1 N T SIL", 1),
-          "vowel: bend > bent");
-    check(dur_of("B EH1 N D SIL", 2) > dur_of("B EH1 N T SIL", 2),
-          "nasal: bend > bent");
-    check(dur_of("T EH1 N D SIL", 1) > dur_of("T EH1 N T SIL", 1),
-          "vowel: tend > tent");
-    check(dur_of("B IH1 L D SIL", 1) > dur_of("B IH1 L T SIL", 1),
-          "vowel: build > built");
-    check(dur_of("B IH1 L D SIL", 2) > dur_of("B IH1 L T SIL", 2),
-          "lateral: build > built");
-    check(near(rules_of("B EH1 N T SIL", 1).r9, 0.70f) &&
-              near(rules_of("B EH1 N D SIL", 1).r9, 1.20f),
-          "rule 9 takes the obstruent's factor (Festival rule9a)");
-    check(near(rules_of("B EH1 N T SIL", 2).r9, 0.70f) &&
-              near(rules_of("B EH1 N D SIL", 2).r9, 1.20f),
-          "the sonorant coda takes it too");
+    TEST_ASSERT_TRUE(dur_of("B EH1 N D SIL", 1) > dur_of("B EH1 N T SIL", 1));
+    TEST_ASSERT_TRUE(dur_of("B EH1 N D SIL", 2) > dur_of("B EH1 N T SIL", 2));
+    TEST_ASSERT_TRUE(dur_of("T EH1 N D SIL", 1) > dur_of("T EH1 N T SIL", 1));
+    TEST_ASSERT_TRUE(dur_of("B IH1 L D SIL", 1) > dur_of("B IH1 L T SIL", 1));
+    TEST_ASSERT_TRUE(dur_of("B IH1 L D SIL", 2) > dur_of("B IH1 L T SIL", 2));
+    TEST_ASSERT_TRUE(near(rules_of("B EH1 N T SIL", 1).r9, 0.70f) &&
+                     near(rules_of("B EH1 N D SIL", 1).r9, 1.20f));
+    TEST_ASSERT_TRUE(near(rules_of("B EH1 N T SIL", 2).r9, 0.70f) &&
+                     near(rules_of("B EH1 N D SIL", 2).r9, 1.20f));
+    return 0;
 }
 
-static void test_rule9_factors(void)
+static int test_rule9_factors(void)
 {
-    check(near(rules_of("B EH1 L SIL", 1).r9, 1.0f),
-          "rule 9: before a liquid 1.0");
-    check(near(rules_of("B EH1 N SIL", 1).r9, 0.85f),
-          "rule 9: before a nasal 0.85");
-    check(near(rules_of("B EH1 Z SIL", 1).r9, 1.60f),
-          "rule 9: voiced fricative, phrase-final 1.6");
-    check(near(rules_of("B EH1 Z B AH0 SIL", 1).r9, 1.18f),
-          "rule 9: away from a boundary keeps 30% (1 + 0.3 x 0.6)");
-    check(near(rules_of("B IY1 SIL", 1).r9, 1.20f),
-          "rule 9: open syllable 1.2");
-    check(near(rules_of("B IY1 AH0 SIL", 1).r9, 1.06f),
-          "rule 9: vowel before a vowel is open (1 + 0.3 x 0.2)");
-    check(dur_of("R AY1 T ER0 SIL", 1) < dur_of("R AY1 D ER0 SIL", 1),
-          "rule 9 still sees the stop behind a flap: writer < rider");
+    TEST_ASSERT_TRUE(near(rules_of("B EH1 L SIL", 1).r9, 1.0f));
+    TEST_ASSERT_TRUE(near(rules_of("B EH1 N SIL", 1).r9, 0.85f));
+    TEST_ASSERT_TRUE(near(rules_of("B EH1 Z SIL", 1).r9, 1.60f));
+    TEST_ASSERT_TRUE(near(rules_of("B EH1 Z B AH0 SIL", 1).r9, 1.18f));
+    TEST_ASSERT_TRUE(near(rules_of("B IY1 SIL", 1).r9, 1.20f));
+    TEST_ASSERT_TRUE(near(rules_of("B IY1 AH0 SIL", 1).r9, 1.06f));
+    TEST_ASSERT_TRUE(dur_of("R AY1 T ER0 SIL", 1) <
+                     dur_of("R AY1 D ER0 SIL", 1));
+    return 0;
 }
 
-static void test_rule2_covers_the_rhyme(void)
+static int test_rule2_covers_the_rhyme(void)
 {
-    check(near(rules_of("B AE1 N D Z SIL", 3).r2, 1.40f),
-          "rule 2: D inside a final cluster");
-    check(near(rules_of("B AE1 N D Z SIL", 4).r2, 1.40f),
-          "rule 2: last consonant");
-    check(near(rules_of("B AE1 N D Z AH0 SIL", 3).r2, 1.0f),
-          "rule 2: not when a vowel follows");
+    TEST_ASSERT_TRUE(near(rules_of("B AE1 N D Z SIL", 3).r2, 1.40f));
+    TEST_ASSERT_TRUE(near(rules_of("B AE1 N D Z SIL", 4).r2, 1.40f));
+    TEST_ASSERT_TRUE(near(rules_of("B AE1 N D Z AH0 SIL", 3).r2, 1.0f));
+    return 0;
 }
 
-static void test_flap_has_its_own_duration(void)
+static int test_flap_has_its_own_duration(void)
 {
     struct utt u;
 
     utterance("B AH1 T ER0 SIL", &u);
-    check(u.ix[2] == DX, "T between a vowel and an unstressed vowel flaps");
+    TEST_ASSERT_TRUE(u.ix[2] == DX);
     utterance("AH0 T AE1 K SIL", &u);
-    check(u.ix[1] == PH_T, "no flap before a stressed vowel");
-    check(dur_of("B AH1 T ER0 SIL", 2) <= synth_phones[DX].inhdur,
-          "flap duration comes from the flap's own row");
+    TEST_ASSERT_TRUE(u.ix[1] == PH_T);
+    TEST_ASSERT_TRUE(dur_of("B AH1 T ER0 SIL", 2) <= synth_phones[DX].inhdur);
+    return 0;
 }
 
-static void test_diphthong_offglide_b1(void)
+static int test_diphthong_offglide_b1(void)
 {
     SegRun r;
     float d[3], b[3];
@@ -438,13 +406,12 @@ static void test_diphthong_offglide_b1(void)
     r.stress = PRIMARY;
     r.total_dur = 100;
     shape_target(&r, d, b);
-    check(near(b[0], synth_phones[PH_AY].b1) &&
-              near(b[1], synth_phones[PH_AY].b2),
-          "AY starts at its nucleus bandwidths");
+    TEST_ASSERT_TRUE(near(b[0], synth_phones[PH_AY].b1) &&
+                     near(b[1], synth_phones[PH_AY].b2));
     r.done = 100;
     shape_target(&r, d, b);
-    check(near(b[0], 70) && near(b[1], 100) && near(b[2], 200),
-          "AY ends at Table II's offglide bandwidths 70/100/200");
+    TEST_ASSERT_TRUE(near(b[0], 70) && near(b[1], 100) && near(b[2], 200));
+    return 0;
 }
 
 static int seg0[64], seg1[64];
@@ -476,7 +443,7 @@ static double level_re_vowel(const char *text)
     return 20 * log10(mid_rms(seg0[1], seg1[1]) / mid_rms(seg0[2], seg1[2]));
 }
 
-static void test_sibilant_levels_match_jongman(void)
+static int test_sibilant_levels_match_jongman(void)
 {
     double s = level_re_vowel("AA1 S AA1 SIL"),
            sh = level_re_vowel("AA1 SH AA1 SIL");
@@ -484,9 +451,10 @@ static void test_sibilant_levels_match_jongman(void)
     printf("      re vowel: /s/ %.1f dB, /sh/ %.1f dB (Jongman 2000: -11.0, "
            "-8.3)\n",
            s, sh);
-    check(s > -14 && s < -8, "/s/ within 3 dB of natural");
-    check(sh > -11.3 && sh < -5.3, "/sh/ within 3 dB of natural");
-    check(sh > s, "/sh/ louder than /s/");
+    TEST_ASSERT_TRUE(s > -14 && s < -8);
+    TEST_ASSERT_TRUE(sh > -11.3 && sh < -5.3);
+    TEST_ASSERT_TRUE(sh > s);
+    return 0;
 }
 
 static double raw_center_gain(float F, float BW, float sr)
@@ -544,7 +512,7 @@ static void probe_mid_tract(struct synth *S, const PhoneK80 *k)
     set_tract(S, &r, sh, d, b, f1_snap, nasal, asp_s, 10, r.k);
 }
 
-static void test_rate_normalized_parallel_f6(void)
+static int test_rate_normalized_parallel_f6(void)
 {
     struct synth sib;
     float shorten = (100.0f - 85.0f) / Tract.step;
@@ -562,13 +530,13 @@ static void test_rate_normalized_parallel_f6(void)
         printf("      /s/ parallel F6 peak: %+.2f dB re the 16 kHz "
                "calibration\n",
                err);
-        check(fabs(err) <= 1.0,
-              "sibilant parallel F6 peak gain is sample-rate invariant");
+        TEST_ASSERT_TRUE(fabs(err) <= 1.0);
     } else {
         printf("      /s/ parallel F6 peak: nominal %.0f Hz is outside this "
                "rate's band\n",
                f6);
     }
+    return 0;
 }
 
 static double source_alias_db(const double *x, int n, int f0, double *h12)
@@ -599,7 +567,7 @@ static double source_alias_db(const double *x, int n, int f0, double *h12)
     return 10 * log10(fmax(energy - harmonics, 1e-30) / harmonics);
 }
 
-static void test_glottal_aliasing(void)
+static int test_glottal_aliasing(void)
 {
     static double raw[SYNTH_SAMPLE_RATE], filtered[SYNTH_SAMPLE_RATE];
     static const int pitches[] = {113, 223, 419};
@@ -624,13 +592,12 @@ static void test_glottal_aliasing(void)
                                     &h12_filtered);
             if (before - after < worst)
                 worst = before - after;
-            check(after < before - 12,
-                  "source aliases at least 12 dB below direct sampling");
-            check(fabs(h12_filtered - h12_raw) < 0.5,
-                  "anti-aliasing preserves source H1-H2 within 0.5 dB");
+            TEST_ASSERT_TRUE(after < before - 12);
+            TEST_ASSERT_TRUE(fabs(h12_filtered - h12_raw) < 0.5);
         }
     printf("      source alias rejection: at least %.1f dB across 9 voices\n",
            worst);
+    return 0;
 }
 
 static double lf_derivative(const LFSource *q, double t)
@@ -640,7 +607,7 @@ static double lf_derivative(const LFSource *q, double t)
                : -(exp(-q->epsilon * (t - q->te)) - q->shift) / (1 - q->shift);
 }
 
-static void test_lf_source(void)
+static int test_lf_source(void)
 {
     static double raw[SYNTH_SAMPLE_RATE], filtered[SYNTH_SAMPLE_RATE];
     static const int pitches[] = {113, 223, 419};
@@ -649,20 +616,19 @@ static void test_lf_source(void)
     double h0, h1, worst = 100, mean, integral;
 
     lf_setup(&q, 0.6, 0.0447143599758);
-    check(fabs(q.e0 - 0.1) < 1e-8 && fabs(q.alpha - 4.4152644721) < 1e-8 &&
-              fabs(q.epsilon - 22.3612626575) < 1e-7,
-          "LF matches the published Te=.6, Tp=.48, E0/Ee=.1 example");
-    check(fabs(lf_derivative(&q, q.te) + 1) < 1e-10 &&
-              fabs(lf_derivative(&q, q.te - 1e-8) + 1) < 1e-6,
-          "LF open and return phases meet at negative unit excitation");
-    check(fabs(lf_flow(&q, 0)) < 1e-12 && fabs(lf_flow(&q, 1)) < 1e-12,
-          "LF flow starts and ends at zero without extra differentiation");
+    TEST_ASSERT_TRUE(fabs(q.e0 - 0.1) < 1e-8 &&
+                     fabs(q.alpha - 4.4152644721) < 1e-8 &&
+                     fabs(q.epsilon - 22.3612626575) < 1e-7);
+    TEST_ASSERT_TRUE(fabs(lf_derivative(&q, q.te) + 1) < 1e-10 &&
+                     fabs(lf_derivative(&q, q.te - 1e-8) + 1) < 1e-6);
+    TEST_ASSERT_TRUE(fabs(lf_flow(&q, 0)) < 1e-12 &&
+                     fabs(lf_flow(&q, 1)) < 1e-12);
     for (int k = 0; k < 3; k++) {
         lf_setup(&q, quotients[k], 0.045);
         integral = 0;
         for (int i = 0; i < 32768; i++)
             integral += lf_derivative(&q, (i + 0.5) / 32768.0) / 32768;
-        check(fabs(integral) < 1e-7, "LF derivative integrates to zero");
+        TEST_ASSERT_TRUE(fabs(integral) < 1e-7);
         for (int p = 0; p < 3; p++) {
             mean = 0;
             for (int i = 0; i < SYNTH_SAMPLE_RATE; i++) {
@@ -679,10 +645,8 @@ static void test_lf_source(void)
                 source_alias_db(filtered, SYNTH_SAMPLE_RATE, pitches[p], &h1);
             if (before - after < worst)
                 worst = before - after;
-            check(after < before - 5,
-                  "integrated LF sampling reduces aliases by at least 5 dB");
-            check(fabs(h1 - h0) < 0.25 && fabs(mean) < 1e-6,
-                  "integrated LF preserves low harmonics and zero mean");
+            TEST_ASSERT_TRUE(after < before - 5);
+            TEST_ASSERT_TRUE(fabs(h1 - h0) < 0.25 && fabs(mean) < 1e-6);
         }
     }
     for (int k = 0; k < 4; k++) {
@@ -695,11 +659,11 @@ static void test_lf_source(void)
             if (fabs(y) > peak)
                 peak = fabs(y);
         }
-        check(peak > 0 && peak < 10,
-              "LF is finite at supported return/open quotient extremes");
+        TEST_ASSERT_TRUE(peak > 0 && peak < 10);
     }
     printf("      LF integrated sampling: at least %.1f dB alias rejection\n",
            worst);
+    return 0;
 }
 
 static double lf_harmonic_db(const double *x, int n, int f0, int h)
@@ -725,7 +689,7 @@ static void lf_pulse_train(LFSource *q, double *x, int f0)
     }
 }
 
-static void test_lf_shape_parameters_control_the_spectrum(void)
+static int test_lf_shape_parameters_control_the_spectrum(void)
 {
     static double x[SYNTH_SAMPLE_RATE];
     LFSource q;
@@ -744,8 +708,7 @@ static void test_lf_shape_parameters_control_the_spectrum(void)
     }
     printf("      LF H1-H2 at open quotient .35 vs .8: %.1f vs %.1f dB\n",
            narrow, wide);
-    check(wide - narrow > 4,
-          "larger open quotient raises LF H1-H2, as in K&K 1990");
+    TEST_ASSERT_TRUE(wide - narrow > 4);
     for (k = 0; k < 2; k++) {
         lf_setup(&q, 0.6, k ? 0.15 : 0.005);
         lf_pulse_train(&q, x, f0);
@@ -758,11 +721,11 @@ static void test_lf_shape_parameters_control_the_spectrum(void)
     }
     printf("      LF H10-H1 at return .005 vs .15: %.1f vs %.1f dB\n", steep,
            gradual);
-    check(steep - gradual > 12,
-          "longer return phase deemphasizes high harmonics, as in Fant 1985");
+    TEST_ASSERT_TRUE(steep - gradual > 12);
+    return 0;
 }
 
-static void test_lf_voice_render(void)
+static int test_lf_voice_render(void)
 {
     static int16_t repeated[16000 * 20];
     struct event ev[16];
@@ -782,16 +745,14 @@ static void test_lf_voice_render(void)
     nl = synth_speak(&syn, ev, n, pcm, sizeof pcm / sizeof pcm[0]);
     for (i = 0; i < nl; i++)
         el += (double)pcm[i] * pcm[i];
-    check(nk == nl, "LF preserves utterance length");
+    TEST_ASSERT_TRUE(nk == nl);
     printf("      LF vs Klatt utterance RMS: %.2f dB\n",
            10 * log10(el / nl / (ek / nk)));
-    check(fabs(10 * log10(el / nl / (ek / nk))) < 2,
-          "LF unit-excitation calibration within 2 dB of the Klatt level");
+    TEST_ASSERT_TRUE(fabs(10 * log10(el / nl / (ek / nk))) < 2);
     synth_init(&syn, &v);
     nr = synth_speak(&syn, ev, n, repeated,
                      sizeof repeated / sizeof repeated[0]);
-    check(nr == nl && memcmp(pcm, repeated, nl * sizeof *pcm) == 0,
-          "LF renders deterministically from a fresh voice");
+    TEST_ASSERT_TRUE(nr == nl && memcmp(pcm, repeated, nl * sizeof *pcm) == 0);
     v.breath = 0.35f;
     v.lf_return = 0.035f;
     synth_init(&syn, &v);
@@ -801,9 +762,8 @@ static void test_lf_voice_render(void)
         if (pcm[i] == 32767 || pcm[i] == -32768)
             clip++;
     }
-    check(np == nl && ep / np > 100 && clip == 0,
-          "historical LF candidate (breath .35, return .035) renders without "
-          "clipping or silence");
+    TEST_ASSERT_TRUE(np == nl && ep / np > 100 && clip == 0);
+    return 0;
 }
 
 static void cycles(const struct voice *v, double *rap, double *apq)
@@ -848,7 +808,7 @@ static void cycles(const struct voice *v, double *rap, double *apq)
     *apq = 100 * da / sa;
 }
 
-static void test_nasal_source_continuity(void)
+static int test_nasal_source_continuity(void)
 {
     const int nasal[] = {PH_M, PH_N, PH_NG};
     int no_fade = 1, full_voice = 1;
@@ -870,15 +830,16 @@ static void test_nasal_source_continuity(void)
                          0, r.out_fade, &gv, &gf, &gh);
             full_voice &= gv == 1;
         }
-    check(no_fade, "all voiced nasal pairs preserve the source envelope");
-    check(full_voice, "voicing is not extinguished before the next nasal");
+    TEST_ASSERT_TRUE(no_fade);
+    TEST_ASSERT_TRUE(full_voice);
     r.next_index = PH_T;
     r.next_voiceless = 1;
     segment_sources(&syn, &r);
-    check(r.out_fade > 0, "voiceless stop transitions still select their fade");
+    TEST_ASSERT_TRUE(r.out_fade > 0);
+    return 0;
 }
 
-static void test_nasal_tract_continuity(void)
+static int test_nasal_tract_continuity(void)
 {
     const int nasal[] = {PH_M, PH_N, PH_NG};
     const int vowels[] = {PH_IY, PH_AA, PH_UW};
@@ -956,11 +917,11 @@ static void test_nasal_tract_continuity(void)
     printf("      nasal tract continuity: %d contexts across both sources, "
            "voice settings and three speeds\n",
            cases);
-    check(positions, "adjacent nasal setup preserves every formant position");
-    check(bandwidths, "adjacent nasal setup preserves every formant bandwidth");
-    check(follows, "ordinary tract frames remain finite, ordered and "
-                   "responsive after a nasal boundary");
-    check(initial, "a phrase-initial nasal still initializes its tract");
+    TEST_ASSERT_TRUE(positions);
+    TEST_ASSERT_TRUE(bandwidths);
+    TEST_ASSERT_TRUE(follows);
+    TEST_ASSERT_TRUE(initial);
+    return 0;
 }
 
 static void source_fixture(struct synth *s, SegRun *r, SegPros *pr, int source,
@@ -982,7 +943,7 @@ static void source_fixture(struct synth *s, SegRun *r, SegPros *pr, int source,
     segment_sources(s, r);
 }
 
-static void test_noise_follows_live_voicing(void)
+static int test_noise_follows_live_voicing(void)
 {
     const Phoneme stops[] = {PH_B, PH_D, PH_G};
     for (int source = SYNTH_SOURCE_KLATT; source <= SYNTH_SOURCE_LF; source++) {
@@ -1006,8 +967,7 @@ static void test_noise_follows_live_voicing(void)
             source_gates(r.done * 1000.0f / SYNTH_SR, r.seg_ms, r.is_plos,
                          r.is_affric, r.burst_ms, 1, r.asp_ms, 0, r.out_fade,
                          &gv, &gf, &gh);
-            check(gv == 0 && gf > 0 && r.AV_end > 0,
-                  "release fixture has noise but its voicing gate is closed");
+            TEST_ASSERT_TRUE(gv == 0 && gf > 0 && r.AV_end > 0);
             b = a;
             q = r;
             a.phase = 0.1f;
@@ -1018,14 +978,12 @@ static void test_noise_follows_live_voicing(void)
             a.out_cap = b.out_cap = 8;
             render_frame_samples(&a, &r);
             render_frame_samples(&b, &q);
-            check(
-                a.asp_lp == b.asp_lp && memcmp(x, y, sizeof x) == 0,
-                "unvoiced stop-release noise is independent of glottal phase");
+            TEST_ASSERT_TRUE(a.asp_lp == b.asp_lp &&
+                             memcmp(x, y, sizeof x) == 0);
             int audible = 0;
             for (int i = 0; i < 8; i++)
                 audible |= x[i] != 0;
-            check(audible,
-                  "phase-invariance fixture renders nonzero release noise");
+            TEST_ASSERT_TRUE(audible);
         }
         float ratios[3];
         for (int step = 0; step < 3; step++) {
@@ -1047,15 +1005,14 @@ static void test_noise_follows_live_voicing(void)
             render_frame_samples(&b, &q);
             ratios[step] = a.asp_lp != 0.0f ? b.asp_lp / a.asp_lp : -1.0f;
         }
-        check(
-            fabsf(ratios[0] - 0.9267767f) < 0.002f &&
-                fabsf(ratios[1] - 0.75f) < 0.002f &&
-                fabsf(ratios[2] - 0.5732233f) < 0.002f,
-            "noise modulation depth follows the live onset gate continuously");
+        TEST_ASSERT_TRUE(fabsf(ratios[0] - 0.9267767f) < 0.002f &&
+                         fabsf(ratios[1] - 0.75f) < 0.002f &&
+                         fabsf(ratios[2] - 0.5732233f) < 0.002f);
     }
+    return 0;
 }
 
-static void test_source_continuity(void)
+static int test_source_continuity(void)
 {
     struct synth a, b;
     SegRun r, q;
@@ -1070,9 +1027,7 @@ static void test_source_continuity(void)
                 if (first < 0 && fabsf(a.tilt.y1) > 1e-10f)
                     first = r.done;
             }
-            check(first >= 0 && first < SYNTH_SAMPLE_RATE / 1000,
-                  "voicing ramp produces excitation in the first millisecond, "
-                  "not one cycle late");
+            TEST_ASSERT_TRUE(first >= 0 && first < SYNTH_SAMPLE_RATE / 1000);
         }
         source_fixture(&a, &r, &pr, source, 100);
         a.v.jitter = 2;
@@ -1087,9 +1042,7 @@ static void test_source_continuity(void)
         segment_sources(&a, &r);
         r.todo = 1;
         render_frame_samples(&a, &r);
-        check(a.prng == rng && a.jit == jitter,
-              "continuous voicing does not restart cycle perturbations at a "
-              "phone boundary");
+        TEST_ASSERT_TRUE(a.prng == rng && a.jit == jitter);
 
         a.tilt.a = 1;
         a.tilt.b = a.tilt.c = 0;
@@ -1100,25 +1053,23 @@ static void test_source_continuity(void)
         q.AV_beg = q.AV_end = 0.5f;
         render_frame_samples(&a, &r);
         render_frame_samples(&b, &q);
-        check(fabsf(a.tilt.y1) > 1e-8f &&
-                  fabsf(b.tilt.y1 - 0.5f * a.tilt.y1) < 1e-6f,
-              "voicing envelope follows its ramp within a glottal cycle");
+        TEST_ASSERT_TRUE(fabsf(a.tilt.y1) > 1e-8f &&
+                         fabsf(b.tilt.y1 - 0.5f * a.tilt.y1) < 1e-6f);
     }
     source_fixture(&a, &r, &pr, SYNTH_SOURCE_KLATT, 100);
     uint32_t rng = a.prng;
     r.AV_beg = r.AV_end = 0;
     r.todo = 1;
     render_frame_samples(&a, &r);
-    check(a.prng == rng && a.phase == 0,
-          "inactive voicing does not consume jitter or shimmer cycles");
+    TEST_ASSERT_TRUE(a.prng == rng && a.phase == 0);
     r.k = &synth_phones[PH_M];
     r.next_index = PH_N;
     segment_sources(&a, &r);
-    check(r.out_fade == 0,
-          "adjacent voiced nasals do not introduce an artificial source fade");
+    TEST_ASSERT_TRUE(r.out_fade == 0);
+    return 0;
 }
 
-static void test_source_shape_continuity(void)
+static int test_source_shape_continuity(void)
 {
     for (int source = SYNTH_SOURCE_KLATT; source <= SYNTH_SOURCE_LF; source++) {
         for (int change = 0; change < 3; change++) {
@@ -1149,8 +1100,7 @@ static void test_source_shape_continuity(void)
                 q.done++;
                 same &= a.phase == b.phase && a.tilt.y1 == b.tilt.y1;
             }
-            check(same, "new OQ and tilt targets do not reshape a pulse "
-                        "halfway through its cycle");
+            TEST_ASSERT_TRUE(same);
             for (int i = 0; i < SYNTH_SAMPLE_RATE / 50; i++) {
                 r.todo = q.todo = 1;
                 render_frame_samples(&a, &r);
@@ -1158,13 +1108,13 @@ static void test_source_shape_continuity(void)
                 r.done++;
                 q.done++;
             }
-            check(a.tilt.y1 != b.tilt.y1,
-                  "new pulse-shape targets take effect in subsequent cycles");
+            TEST_ASSERT_TRUE(a.tilt.y1 != b.tilt.y1);
         }
     }
+    return 0;
 }
 
-static void test_source_clock(void)
+static int test_source_clock(void)
 {
     struct synth whole, split;
     SegRun r, q;
@@ -1193,37 +1143,35 @@ static void test_source_clock(void)
             same &= whole.phase == split.phase && whole.prng == split.prng &&
                     whole.tilt.y1 == split.tilt.y1;
         }
-        check(same, "splitting an unchanged voiced source preserves samples "
-                    "and cycle state");
+        TEST_ASSERT_TRUE(same);
 
         source_fixture(&whole, &r, &pr, source, 100);
         r.todo = 1;
         render_frame_samples(&whole, &r);
-        check(whole.source_active && whole.phase > 0 && whole.tilt.y1 == 0,
-              "the source clock starts with its target while the onset "
-              "envelope is zero");
+        TEST_ASSERT_TRUE(whole.source_active && whole.phase > 0 &&
+                         whole.tilt.y1 == 0);
         uint32_t rng = whole.prng;
         r.AV_beg = r.AV_end = 0;
         render_frame_samples(&whole, &r);
-        check(!whole.source_active && whole.phase == 0 && whole.prng == rng,
-              "voicing off resets phase without drawing another cycle");
+        TEST_ASSERT_TRUE(!whole.source_active && whole.phase == 0 &&
+                         whole.prng == rng);
         r.AV_end = 1;
         r.done = 1;
         render_frame_samples(&whole, &r);
-        check(whole.source_active && whole.phase > 0 && whole.prng != rng,
-              "voicing restart initializes exactly a fresh active cycle");
+        TEST_ASSERT_TRUE(whole.source_active && whole.phase > 0 &&
+                         whole.prng != rng);
     }
+    return 0;
 }
 
-static void test_jitter_and_shimmer(void)
+static int test_jitter_and_shimmer(void)
 {
     struct voice v;
     double r0, s0, r1, s1;
 
     synth_default_voice(&v);
-    check(v.jitter > 0 && v.jitter < 2 && v.shimmer > 0 && v.shimmer < 1,
-          "default jitter and shimmer below K&K 1990's detectability (2 %, 1 "
-          "dB)");
+    TEST_ASSERT_TRUE(v.jitter > 0 && v.jitter < 2 && v.shimmer > 0 &&
+                     v.shimmer < 1);
     v.flutter = v.declination = 0;
     v.jitter = v.shimmer = 0;
     cycles(&v, &r0, &s0);
@@ -1233,8 +1181,9 @@ static void test_jitter_and_shimmer(void)
     printf("      held vowel, cycle to cycle: jitter %.2f -> %.2f %%, shimmer "
            "%.2f -> %.2f %%\n",
            r0, r1, s0, s1);
-    check(r1 > 3 * r0, "jitter 2 % makes periods vary");
-    check(s1 > 2 * s0 + 0.5, "shimmer 1 dB makes pulse amplitudes vary");
+    TEST_ASSERT_TRUE(r1 > 3 * r0);
+    TEST_ASSERT_TRUE(s1 > 2 * s0 + 0.5);
+    return 0;
 }
 
 static double window_db(int a, int b, double ref)
@@ -1262,7 +1211,7 @@ static double consonant_ms(const char *text, int *a, int *b, double *vowel)
     return (seg1[1] - seg0[1]) * 1000.0 / SYNTH_SAMPLE_RATE;
 }
 
-static void test_voiceless_stops_are_aspirated(void)
+static int test_voiceless_stops_are_aspirated(void)
 {
     static const char *stop[] = {"AH0 P AA1 SIL", "AH0 T AA1 SIL",
                                  "AH0 K AA1 SIL"};
@@ -1287,12 +1236,12 @@ static void test_voiceless_stops_are_aspirated(void)
         asp = window_db(voice - 3 * q, voice - q, vowel);
         printf("      %c aspiration %.1f dB re vowel, /h/ %.1f\n", stop[i][4],
                asp, h);
-        check(asp > h - 15,
-              "aspiration as loud as Klatt's AH source makes /h/ (1980 p.978)");
+        TEST_ASSERT_TRUE(asp > h - 15);
     }
+    return 0;
 }
 
-static void test_voiced_stops_have_no_silent_gap(void)
+static int test_voiced_stops_have_no_silent_gap(void)
 {
     static const char *stop[] = {"AH0 B AA1 SIL", "AH0 D AA1 SIL",
                                  "AH0 G AA1 SIL"};
@@ -1304,9 +1253,9 @@ static void test_voiced_stops_have_no_silent_gap(void)
         for (quiet = 0, j = b - 8 * w; j < b; j += w)
             if (window_db(j, j + w, vowel) < quiet)
                 quiet = window_db(j, j + w, vowel);
-        check(quiet > -60,
-              "no digital silence between a voiced burst and its vowel");
+        TEST_ASSERT_TRUE(quiet > -60);
     }
+    return 0;
 }
 
 static Stop stop_at(const char *text, int i, float *burst, float *asp)
@@ -1323,32 +1272,31 @@ static Stop stop_at(const char *text, int i, float *burst, float *asp)
     return c;
 }
 
-static void test_stops_before_consonants_are_not_aspirated(void)
+static int test_stops_before_consonants_are_not_aspirated(void)
 {
     float b, a;
 
     stop_at("AE1 K T N AW1 SIL", 1, &b, &a);
-    check(b == 0 && a == 0, "act now: K before T is unreleased");
+    TEST_ASSERT_TRUE(b == 0 && a == 0);
     stop_at("IH1 T S AA1 N SIL", 1, &b, &a);
-    check(b > 0 && a == 0,
-          "it's on: T before S keeps its burst, no aspiration");
+    TEST_ASSERT_TRUE(b > 0 && a == 0);
     stop_at("HH AA1 T D AO1 G SIL", 2, &b, &a);
-    check(b == 0 && a == 0, "hot dog: T before D is unreleased");
+    TEST_ASSERT_TRUE(b == 0 && a == 0);
     stop_at("AH0 T AA1 SIL", 1, &b, &a);
-    check(a >= 30, "a stop before a vowel stays aspirated");
+    TEST_ASSERT_TRUE(a >= 30);
     stop_at("T AA1 P SIL", 2, &b, &a);
-    check(b > 0 && a > 0, "a phrase-final stop keeps its release");
+    TEST_ASSERT_TRUE(b > 0 && a > 0);
     stop_at("T R IY1 SIL", 0, &b, &a);
-    check(a > 0, "a stop before r is an onset and stays aspirated");
+    TEST_ASSERT_TRUE(a > 0);
+    return 0;
 }
 
-static void test_rule_words_keep_full_vowels(void)
+static int test_rule_words_keep_full_vowels(void)
 {
-    check(!words_find("ENTHRONE", dict), "enthrone goes through the rules");
-    check(strcmp(labels("enthrone"), "EH1 N TH R OW2 N SIL") == 0,
-          "only the first full vowel is primary, later full vowels are not "
-          "reduced");
-    check(strstr(labels("about"), "AX0") != 0, "a schwa stays unstressed");
+    TEST_ASSERT_TRUE(!words_find("ENTHRONE", dict));
+    TEST_ASSERT_TRUE(strcmp(labels("enthrone"), "EH1 N TH R OW2 N SIL") == 0);
+    TEST_ASSERT_TRUE(strstr(labels("about"), "AX0") != 0);
+    return 0;
 }
 
 static float vowel_onset(const char *text, float f1_before, float d[3],
@@ -1390,27 +1338,22 @@ static float vowel_onset(const char *text, float f1_before, float d[3],
     return syn.curr_F[0];
 }
 
-static void test_f1_at_stop_release(void)
+static int test_f1_at_stop_release(void)
 {
     float d[3], s[3], f1;
 
     f1 = vowel_onset("AH0 D AA1 SIL", 220, d, s);
-    check(f1 == 220 && d[0] < s[0],
-          "after a voiced stop F1 starts low and rises (Klatt 1987 Fig. 17)");
+    TEST_ASSERT_TRUE(f1 == 220 && d[0] < s[0]);
     f1 = vowel_onset("AH0 T AA1 SIL", 450, d, s);
-    check(
-        f1 == synth_phones[PH_AA].f1 && d[0] == s[0],
-        "after a voiceless stop F1 starts at the vowel with no dip (Fig. 17)");
+    TEST_ASSERT_TRUE(f1 == synth_phones[PH_AA].f1 && d[0] == s[0]);
     f1 = vowel_onset("AH0 M AA1 SIL", 535, d, s);
-    check(f1 == synth_phones[PH_AA].f1 && d[0] == s[0],
-          "after a nasal F1 starts at the vowel with no dip (Fig. 17)");
+    TEST_ASSERT_TRUE(f1 == synth_phones[PH_AA].f1 && d[0] == s[0]);
     vowel_onset("AH0 HH AA1 SIL", 780, d, s);
-    check(d[0] == s[0] && d[1] == s[1] && d[2] == s[2],
-          "no transition out of /h/, it already has the vowel's formants "
-          "(Klatt 1980 p.987)");
+    TEST_ASSERT_TRUE(d[0] == s[0] && d[1] == s[1] && d[2] == s[2]);
+    return 0;
 }
 
-static void test_burst_onset_is_abrupt(void)
+static int test_burst_onset_is_abrupt(void)
 {
     static const char *stop[] = {"AH0 P AA1 SIL", "AH0 T AA1 SIL",
                                  "AH0 K AA1 SIL"};
@@ -1421,12 +1364,12 @@ static void test_burst_onset_is_abrupt(void)
         t_b = seg - burst - asp;
         source_gates(t_b + 1000.0f / SYNTH_SAMPLE_RATE, seg, 1, 0, burst, 0,
                      asp, 0, 0, &gv, &gf, &gh);
-        check(gf > 0.95f, "burst source is fully on one sample after release "
-                          "(Klatt 1980 p.978)");
+        TEST_ASSERT_TRUE(gf > 0.95f);
     }
+    return 0;
 }
 
-static void test_final_frication_is_not_faded(void)
+static int test_final_frication_is_not_faded(void)
 {
     double vowel, first, last;
     int a, b, q;
@@ -1439,11 +1382,11 @@ static void test_final_frication_is_not_faded(void)
     q = (b - a) / 4;
     last = window_db(a + q, b - q, 1);
     printf("      phrase-final /s/ %.1f dB re initial /s/\n", last - first);
-    check(last - first > -3,
-          "final [s] no more than 3 dB below initial (Klatt 1987 p.765)");
+    TEST_ASSERT_TRUE(last - first > -3);
+    return 0;
 }
 
-static void test_weak_fricative_levels_match_jongman(void)
+static int test_weak_fricative_levels_match_jongman(void)
 {
     double f = level_re_vowel("AA1 F AA1 SIL"),
            th = level_re_vowel("AA1 TH AA1 SIL");
@@ -1451,11 +1394,12 @@ static void test_weak_fricative_levels_match_jongman(void)
     printf("      re vowel: /f/ %.1f dB, /th/ %.1f dB (Jongman 2000: -20.8, "
            "-21.9)\n",
            f, th);
-    check(f > -23.8 && f < -17.8, "/f/ within 3 dB of natural");
-    check(th > -24.9 && th < -18.9, "/th/ within 3 dB of natural");
+    TEST_ASSERT_TRUE(f > -23.8 && f < -17.8);
+    TEST_ASSERT_TRUE(th > -24.9 && th < -18.9);
+    return 0;
 }
 
-static void test_unstressed_vowels_keep_their_quality(void)
+static int test_unstressed_vowels_keep_their_quality(void)
 {
     SegRun r;
     float d[3], b[3];
@@ -1466,16 +1410,15 @@ static void test_unstressed_vowels_keep_their_quality(void)
     r.total_dur = 100;
     r.k = &synth_phones[PH_IY];
     shape_target(&r, d, b);
-    check(d[0] == synth_phones[PH_IY].f1 && d[1] == synth_phones[PH_IY].f2,
-          "unstressed IY is not pulled toward schwa (Klatt 1987 p.766, Elovitz "
-          "p.450)");
+    TEST_ASSERT_TRUE(d[0] == synth_phones[PH_IY].f1 &&
+                     d[1] == synth_phones[PH_IY].f2);
     r.k = &synth_phones[PH_AH];
     shape_target(&r, d, b);
-    check(d[1] != synth_phones[PH_AH].f2,
-          "unstressed AH still reduces to schwa");
+    TEST_ASSERT_TRUE(d[1] != synth_phones[PH_AH].f2);
+    return 0;
 }
 
-static void test_word_boundaries(void)
+static int test_word_boundaries(void)
 {
     struct utt u;
     struct event ev[16];
@@ -1484,35 +1427,26 @@ static void test_word_boundaries(void)
 
     stop_at("DH IH1 S #P AA1 T SIL", 3, &b, &this_pot);
     stop_at("DH AX0 #S P AA1 T SIL", 3, &b, &the_spot);
-    check(this_pot > the_spot,
-          "this pot: P aspirated, the spot: not (Klatt 1987 p.764)");
+    TEST_ASSERT_TRUE(this_pot > the_spot);
     c = stop_at("N AY1 T #R EY1 T SIL", 2, &b, &b);
-    check(!c.tr_affric && c.coda,
-          "night rate: T ends its word, no /tr/ affrication");
+    TEST_ASSERT_TRUE(!c.tr_affric && c.coda);
     c = stop_at("N AY1 T R EY2 T SIL", 2, &b, &b);
-    check(c.tr_affric, "nitrate: /tr/ inside the word affricates");
-    check(near(rules_of("S IY1 #S AE1 M SIL", 1).r9, 1.06f) &&
-              near(rules_of("S IY1 S AE1 M SIL", 1).r9, 0.91f),
-          "rule 9 counts only a consonant in the same word (Klatt 1987 Table "
-          "II)");
+    TEST_ASSERT_TRUE(c.tr_affric);
+    TEST_ASSERT_TRUE(near(rules_of("S IY1 #S AE1 M SIL", 1).r9, 1.06f) &&
+                     near(rules_of("S IY1 S AE1 M SIL", 1).r9, 0.91f));
     utterance("G EH1 T #AW1 T SIL", &u);
-    check(u.ix[2] == DX,
-          "word-final T flaps before a stressed vowel (Klatt 1987 p.764)");
+    TEST_ASSERT_TRUE(u.ix[2] == DX);
     utterance("G EH1 T AW1 T SIL", &u);
-    check(u.ix[2] == PH_T,
-          "inside a word T before a stressed vowel does not flap");
+    TEST_ASSERT_TRUE(u.ix[2] == PH_T);
     utterance("P L IY1 Z #S EH1 T SIL", &u);
-    check(u.ix[3] == PH_Z,
-          "please set: word-final Z remains voiced before next-word S");
+    TEST_ASSERT_TRUE(u.ix[3] == PH_Z);
     utterance("P L IY1 Z S EH1 T SIL", &u);
-    check(u.ix[3] == PH_S,
-          "within-word Z still devoices before a voiceless consonant");
+    TEST_ASSERT_TRUE(u.ix[3] == PH_S);
     text_to_phonemes("this pot", ev, 16);
-    check(ev[0].word_start && !ev[2].word_start && ev[3].word_start,
-          "text marks word starts");
+    TEST_ASSERT_TRUE(ev[0].word_start && !ev[2].word_start && ev[3].word_start);
     prepare(ev, text_to_phonemes("Please set", ev, 16), &u);
-    check(u.ix[3] == PH_Z && u.ws[4],
-          "text preserves word-final Z before the next word's S");
+    TEST_ASSERT_TRUE(u.ix[3] == PH_Z && u.ws[4]);
+    return 0;
 }
 
 static struct utt pu;
@@ -1577,27 +1511,26 @@ static void frame_target_pair(const char *text, int seg, float before[3],
     apply_substrate(&prun, after);
 }
 
-static void test_substrate_glides_between_vowels(void)
+static int test_substrate_glides_between_vowels(void)
 {
     float s[3], e[3];
 
     probe_seg("AY1 Z AH0", 1);
     prun.done = 0;
     vowel_substrate(&prun, s);
-    check(near(s[1], synth_phones[PH_AY].e2),
-          "substrate at run start is a diphthong V1's offglide F2");
+    TEST_ASSERT_TRUE(near(s[1], synth_phones[PH_AY].e2));
     prun.done = prun.run_len;
     vowel_substrate(&prun, e);
-    check(e[1] < s[1], "the substrate moves from V1 toward V2 across the run");
+    TEST_ASSERT_TRUE(e[1] < s[1]);
 
     probe_seg("AA1 Z AH0", 1);
     prun.done = 0;
     vowel_substrate(&prun, s);
-    check(near(s[1], synth_phones[PH_AA].f2),
-          "a monophthong V1 gives its plain F2");
+    TEST_ASSERT_TRUE(near(s[1], synth_phones[PH_AA].f2));
+    return 0;
 }
 
-static void test_substrate_locus_blend_for_labials(void)
+static int test_substrate_locus_blend_for_labials(void)
 {
     float iy = tracked_f2_at("IY1 B IY1", 1, 0.5f);
     float uw = tracked_f2_at("UW1 B UW1", 1, 0.5f);
@@ -1605,22 +1538,22 @@ static void test_substrate_locus_blend_for_labials(void)
     printf("      mid-closure tracked F2: /b/ after IY %.0f Hz, after UW "
            "%.0f Hz\n",
            iy, uw);
-    check(iy - uw >= 300,
-          "labial F2 mid-closure follows the vowel-to-vowel substrate");
+    TEST_ASSERT_TRUE(iy - uw >= 300);
+    return 0;
 }
 
-static void test_substrate_hh_glides_between_vowels(void)
+static int test_substrate_hh_glides_between_vowels(void)
 {
     float f25 = tracked_f2_at("AA1 HH IY1", 1, 0.25f);
     float f75 = tracked_f2_at("AA1 HH IY1", 1, 0.75f);
 
     printf("      tracked F2 inside /h/: %.0f Hz at 25%%, %.0f Hz at 75%%\n",
            f25, f75);
-    check(f75 > f25,
-          "/h/ formants glide from the previous vowel toward the next");
+    TEST_ASSERT_TRUE(f75 > f25);
+    return 0;
 }
 
-static void test_substrate_leaves_other_consonants_alone(void)
+static int test_substrate_leaves_other_consonants_alone(void)
 {
     static const char *text[] = {"IY1 L UW1",  "IY1 R UW1", "IY1 W UW1",
                                  "IY1 Y UW1",  "IY1 K UW1", "IY1 G UW1",
@@ -1641,10 +1574,11 @@ static void test_substrate_leaves_other_consonants_alone(void)
             bad++;
         }
     }
-    check(!bad, "L R W Y K G NG SH keep their own shape targets");
+    TEST_ASSERT_TRUE(!bad);
+    return 0;
 }
 
-static void test_transition_runs_during_aspiration(void)
+static int test_transition_runs_during_aspiration(void)
 {
     struct utt u;
     SegPos p;
@@ -1654,13 +1588,10 @@ static void test_transition_runs_during_aspiration(void)
 
     vowel_onset("AH0 T AA1 SIL", 450, d, s);
     locus_f23(&synth_phones[PH_T], s[1], 0, &p2, &p3);
-    check(fabs(d[1] - s[1]) < 0.25 * fabs(p2 - s[1]),
-          "after an aspirated T most of the F2 transition is done at voicing "
-          "onset (Klatt 1987 p.752)");
+    TEST_ASSERT_TRUE(fabs(d[1] - s[1]) < 0.25 * fabs(p2 - s[1]));
     vowel_onset("AH0 D AA1 SIL", 220, d, s);
     locus_f23(&synth_phones[PH_D], s[1], 0, &p2, &p3);
-    check(fabs(d[1] - s[1]) > 0.25 * fabs(p2 - s[1]),
-          "after an unaspirated D the transition is still ahead");
+    TEST_ASSERT_TRUE(fabs(d[1] - s[1]) > 0.25 * fabs(p2 - s[1]));
     utterance("AH0 T AA1 SIL", &u);
     analyse(&u, 1, &p);
     memset(&r, 0, sizeof r);
@@ -1671,8 +1602,9 @@ static void test_transition_runs_during_aspiration(void)
     stop_release(r.k, &r.c, p.stress == UNSTRESSED, &r.burst_ms, &r.asp_ms);
     sh = shape_target(&r, d, b);
     probe_stop_shape(&r, d, &sh, r.seg_ms - r.asp_ms / 2, &bs, &as);
-    check(d[1] < synth_phones[PH_T].f2 && d[1] > synth_phones[PH_AA].f2,
-          "during the aspiration F2 moves from T toward the vowel");
+    TEST_ASSERT_TRUE(d[1] < synth_phones[PH_T].f2 &&
+                     d[1] > synth_phones[PH_AA].f2);
+    return 0;
 }
 
 static double pulse_alternation(const char *text, int seg)
@@ -1705,7 +1637,7 @@ static double pulse_alternation(const char *text, int seg)
     return n > 1 ? d / sum : 0;
 }
 
-static void test_word_initial_vowel_is_laryngealized(void)
+static int test_word_initial_vowel_is_laryngealized(void)
 {
     struct utt u;
     SegPos p;
@@ -1717,17 +1649,16 @@ static void test_word_initial_vowel_is_laryngealized(void)
     printf("      pulse-to-pulse change at the vowel onset: see Eve %.2f, "
            "one word %.2f\n",
            creak, plain);
-    check(creak > 2 * plain + 0.1,
-          "see Eve: word-initial vowel starts laryngealized (Klatt 1987 "
-          "p.764, K&K 1990 DI)");
+    TEST_ASSERT_TRUE(creak > 2 * plain + 0.1);
     utterance("DH IH1 S #AE1 P SIL", &u);
     analyse(&u, 3, &p);
     memset(&r, 0, sizeof r);
     speak_look(&u, 3, p, u.ix[3], &r);
-    check(!r.creak, "no creak after a consonant: this apple links");
+    TEST_ASSERT_TRUE(!r.creak);
+    return 0;
 }
 
-static void test_formants_stay_ordered(void)
+static int test_formants_stay_ordered(void)
 {
     struct voice v;
     struct event ev[4];
@@ -1738,8 +1669,8 @@ static void test_formants_stay_ordered(void)
     synth_init(&syn, &v);
     synth_speak(&syn, ev, events("AA1 SIL", ev), pcm,
                 sizeof pcm / sizeof pcm[0]);
-    check(syn.curr_F[4] >= syn.curr_F[3] + Shape.min_gap - 1,
-          "F5 set below F4 is kept above it by min_gap");
+    TEST_ASSERT_TRUE(syn.curr_F[4] >= syn.curr_F[3] + Shape.min_gap - 1);
+    return 0;
 }
 
 static double band_db(int t0, int n, double lo, double hi)
@@ -1758,7 +1689,7 @@ static double band_db(int t0, int n, double lo, double hi)
     return 10 * log10(e + 1e-30);
 }
 
-static void test_word_final_z_voicing(void)
+static int test_word_final_z_voicing(void)
 {
     struct event ev[8];
     int win = SYNTH_SAMPLE_RATE / 50;
@@ -1772,8 +1703,8 @@ static void test_word_final_z_voicing(void)
     s = band_db((seg0[4] + seg1[4] - win) / 2, win, 100, 800);
     printf("      please set: word-final /z/ low-band %+.1f dB re /s/\n",
            z - s);
-    check(z - s >= 12.0,
-          "please set: word-final Z retains audible voicing before S");
+    TEST_ASSERT_TRUE(z - s >= 12.0);
+    return 0;
 }
 
 static double stop_vot_ms(const char *text, float *burst, float *asp,
@@ -1833,7 +1764,7 @@ static double stop_vot_ms(const char *text, float *burst, float *asp,
     return onset >= 0 ? (onset - rel) * 1000.0 / SYNTH_SAMPLE_RATE : -1;
 }
 
-static void test_stop_vot_and_closure_voicing(void)
+static int test_stop_vot_and_closure_voicing(void)
 {
     static const char *stop[] = {"AH0 P AA1 SIL", "AH0 T AA1 SIL",
                                  "AH0 K AA1 SIL", "AH0 B AA1 SIL",
@@ -1851,21 +1782,18 @@ static void test_stop_vot_and_closure_voicing(void)
                "closure %+.1f dB re vowel\n",
                nm[i], vot[i], lo[i], hi[i], clo[i] - vdb[i]);
         if (i < 3)
-            check(clo[i] - vdb[i] < -50, "voiceless stop closure is silent");
+            TEST_ASSERT_TRUE(clo[i] - vdb[i] < -50);
         else
-            check(clo[i] - vdb[i] > -40, "voiced stop keeps closure voicing");
+            TEST_ASSERT_TRUE(clo[i] - vdb[i] > -40);
     }
-    check(vot[1] >= 60 && vot[1] <= 90,
-          "T voice-onset time within Lisker & Abramson 1964");
-    check(vot[2] >= 70 && vot[2] <= 100,
-          "K voice-onset time within Lisker & Abramson 1964");
-    check(vot[3] >= 1 && vot[3] <= 20,
-          "B voice-onset time within Lisker & Abramson 1964");
-    check(vot[4] >= 5 && vot[4] <= 25,
-          "D voice-onset time within Lisker & Abramson 1964");
+    TEST_ASSERT_TRUE(vot[1] >= 60 && vot[1] <= 90);
+    TEST_ASSERT_TRUE(vot[2] >= 70 && vot[2] <= 100);
+    TEST_ASSERT_TRUE(vot[3] >= 1 && vot[3] <= 20);
+    TEST_ASSERT_TRUE(vot[4] >= 5 && vot[4] <= 25);
+    return 0;
 }
 
-static void test_velar_burst_before_front_vowel(void)
+static int test_velar_burst_before_front_vowel(void)
 {
     double vowel, f2, f3;
     float burst, asp;
@@ -1878,11 +1806,11 @@ static void test_velar_burst_before_front_vowel(void)
     f2 = band_db(t0, n, 1600, 2500);
     f3 = band_db(t0, n, 2700, 3400);
     printf("      K before IY burst: F3 band %+.1f dB re F2 band\n", f3 - f2);
-    check(f3 > f2, "velar burst before a front vowel excites F3, not F2 "
-                   "(Klatt 1980 p.987, 1987 p.754)");
+    TEST_ASSERT_TRUE(f3 > f2);
+    return 0;
 }
 
-static void test_phrase_tunes(void)
+static int test_phrase_tunes(void)
 {
     static const int want[] = {TUNE_CONTINUE, TUNE_FALL, TUNE_RISE, TUNE_FALL};
     struct event ev[32];
@@ -1895,13 +1823,11 @@ static void test_phrase_tunes(void)
     for (i = 0; i < n; i++)
         if (ev[i].ph == PH_SIL)
             ok &= k < 4 && ev[i].tune == want[k++];
-    check(ok && k == 4, "comma continues, period falls, question rises "
-                        "(Klatt 1987 p.760)");
+    TEST_ASSERT_TRUE(ok && k == 4);
     utterance("AA1 SIL,", &u);
-    check(segment_duration(&u, 1) == synth_pros.pause_continue, "comma pause");
+    TEST_ASSERT_TRUE(segment_duration(&u, 1) == synth_pros.pause_continue);
     utterance("AA1 SIL", &u);
-    check(segment_duration(&u, 1) == synth_pros.pause_stop,
-          "sentence pause is longer than a continuation pause");
+    TEST_ASSERT_TRUE(segment_duration(&u, 1) == synth_pros.pause_stop);
     utterance("M AA1 SIL", &u);
     compute_prosody(&u, 18, 165, pr);
     end[0] = pr[1].f0b;
@@ -1911,11 +1837,11 @@ static void test_phrase_tunes(void)
     utterance("M AA1 SIL?", &u);
     compute_prosody(&u, 18, 165, pr);
     end[2] = pr[1].f0b;
-    check(end[0] < end[1] && end[1] < end[2],
-          "phrase-final F0: statement < continuation < question");
+    TEST_ASSERT_TRUE(end[0] < end[1] && end[1] < end[2]);
+    return 0;
 }
 
-static void test_vowels_match_hillenbrand_women(void)
+static int test_vowels_match_hillenbrand_women(void)
 {
     static const struct {
         Phoneme ph;
@@ -1948,11 +1874,11 @@ static void test_vowels_match_hillenbrand_women(void)
     printf(
         "      female vowel targets vs Hillenbrand 1995 women: worst %.0f %%\n",
         100 * worst);
-    check(worst < 0.10, "female vowels within 10 % of Hillenbrand et al. "
-                        "1995 women's means");
+    TEST_ASSERT_TRUE(worst < 0.10);
+    return 0;
 }
 
-static void test_measure_matches_render(void)
+static int test_measure_matches_render(void)
 {
     static const int speeds[] = {10, 104, 167, 1000};
     struct voice v;
@@ -1963,19 +1889,19 @@ static void test_measure_matches_render(void)
     for (int i = 0; i < 4; i++) {
         v.speed = speeds[i];
         synth_init(&syn, &v);
-        check(synth_measure(&v, ev, n) == synth_speak(&syn, ev, n, NULL, 0),
-              "measurement reuses exact stop and pause timing at every speed");
-        check(tts_measure("Hello, world! Is it morning? Act now.", &v) ==
-                  tts_speak(&syn, "Hello, world! Is it morning? Act now.", &v,
-                            NULL, 0),
-              "text measurement matches phrase-by-phrase rendering");
+        TEST_ASSERT_TRUE(synth_measure(&v, ev, n) ==
+                         synth_speak(&syn, ev, n, NULL, 0));
+        TEST_ASSERT_TRUE(
+            tts_measure("Hello, world! Is it morning? Act now.", &v) ==
+            tts_speak(&syn, "Hello, world! Is it morning? Act now.", &v, NULL,
+                      0));
     }
-    check(tts_measure("", NULL) == 0, "empty text measures zero");
-    check(synth_measure(NULL, ev, SYNTH_MAX_SEQ + 1) == -1,
-          "measurement rejects oversized sequences");
+    TEST_ASSERT_TRUE(tts_measure("", NULL) == 0);
+    TEST_ASSERT_TRUE(synth_measure(NULL, ev, SYNTH_MAX_SEQ + 1) == -1);
+    return 0;
 }
 
-static void test_reset_preserves_voice_calibration(void)
+static int test_reset_preserves_voice_calibration(void)
 {
     static struct synth other;
     static int16_t expected[SYNTH_SAMPLE_RATE * 4];
@@ -1992,21 +1918,19 @@ static void test_reset_preserves_voice_calibration(void)
                             sizeof expected / sizeof expected[0]);
         synth_reset(&syn);
         synth_init(&other, &v);
-        check(memcmp(syn.par_ref_lut, other.par_ref_lut,
-                     sizeof syn.par_ref_lut) == 0,
-              "reset retains calibration for the prepared voice");
+        TEST_ASSERT_TRUE(memcmp(syn.par_ref_lut, other.par_ref_lut,
+                                sizeof syn.par_ref_lut) == 0);
         repeated = synth_speak(&syn, ev, n, pcm, sizeof pcm / sizeof pcm[0]);
-        check(count == repeated &&
-                  memcmp(expected, pcm, count * sizeof *pcm) == 0,
-              "reset reproduces a fresh voice including random state");
+        TEST_ASSERT_TRUE(count == repeated &&
+                         memcmp(expected, pcm, count * sizeof *pcm) == 0);
         synth_speak(&other, ev, n, pcm, 1);
         synth_init(&syn, &syn.v);
-        check(syn.v.pitch == v.pitch,
-              "initialization accepts the instance's own voice");
+        TEST_ASSERT_TRUE(syn.v.pitch == v.pitch);
     }
+    return 0;
 }
 
-static void test_target_composition(void)
+static int test_target_composition(void)
 {
     struct event ev[3];
     struct utt u;
@@ -2045,22 +1969,20 @@ static void test_target_composition(void)
                     d[0] += Shape.nasal_f1 * nasal;
                     int snap =
                         oracle_stop_shape(&r, d, &sh, t.ms_in, &burst, &asp);
-                    if (memcmp(d, t.f, sizeof d) || memcmp(b, t.bw, sizeof b) ||
-                        t.nasal != nasal || t.asp_ms != asp ||
-                        t.f1_snap != snap || t.shape != sh) {
-                        check(0,
-                              "target ownership preserves legacy trajectories");
-                        return;
-                    }
+                    TEST_ASSERT_TRUE(!memcmp(d, t.f, sizeof d) &&
+                                     !memcmp(b, t.bw, sizeof b) &&
+                                     t.nasal == nasal && t.asp_ms == asp &&
+                                     t.f1_snap == snap && t.shape == sh);
                     cases++;
                 }
             }
     printf("      target ownership matches legacy composition: %d frames\n",
            cases);
-    check(cases > 20000, "target ownership preserves legacy trajectories");
+    TEST_ASSERT_TRUE(cases > 20000);
+    return 0;
 }
 
-static void test_wind_pronunciation(void)
+static int test_wind_pronunciation(void)
 {
     static const struct {
         const char *text;
@@ -2123,9 +2045,8 @@ static void test_wind_pronunciation(void)
                 prefix_ok &= guard[i] == 0x5a;
         }
     }
-    check(cases_ok, "WIND/WINDS noun, winding and bounded ambiguity policy");
-    check(prefix_ok,
-          "pronunciation agrees for count-only and every output prefix");
+    TEST_ASSERT_TRUE(cases_ok);
+    TEST_ASSERT_TRUE(prefix_ok);
 
     unsigned char a[WORDS_MAX_PH], b[WORDS_MAX_PH];
     int ok =
@@ -2141,8 +2062,7 @@ static void test_wind_pronunciation(void)
           words_find_variant("WIND", 99, a) == 0 &&
           words_find_variant("XYZZYQ", WORDS_DEFAULT, a) == 0 &&
           memcmp(a, b, sizeof a) == 0;
-    check(ok,
-          "explicit pronunciation variants and unsupported lookup contract");
+    TEST_ASSERT_TRUE(ok);
 
     char long_text[100];
     const char *heads[] = {"wind ", "wind up ", "wind the ", "wind up the "};
@@ -2156,12 +2076,12 @@ static void test_wind_pronunciation(void)
               text_to_phonemes(long_text, ev, 128) == -1 &&
               text_to_phonemes(long_text, prefix, 1) == -1;
     }
-    check(ok,
-          "oversized words fail consistently inside pronunciation lookahead");
+    TEST_ASSERT_TRUE(ok);
+    return 0;
 }
 
 /* Numerical integration is independent of the calibration variance formula. */
-static void test_aspiration_source_calibration(void)
+static int test_aspiration_source_calibration(void)
 {
     const double sr = 22050.0;
     double a = exp(-2.0 * SYNTH_PI * Noise.common_hz / sr);
@@ -2195,16 +2115,15 @@ static void test_aspiration_source_calibration(void)
         "      aspiration source power vs 22050 baseline: %+.3f dB at %d Hz\n",
         error, SYNTH_SAMPLE_RATE);
     if (SYNTH_SAMPLE_RATE >= 14000)
-        check(
-            isfinite(error) && fabs(error) < 0.25,
-            "empirical two-filter aspiration power matches the baseline rate");
+        TEST_ASSERT_TRUE(isfinite(error) && fabs(error) < 0.25);
     else
-        check(v.asp_cal == v.noise_cal * Noise.asp_ratio *
-                               sqrtf((1 + v.asp_pole) / (1 - v.asp_pole)),
-              "narrow-band aspiration retains its separate legacy calibration");
+        TEST_ASSERT_TRUE(v.asp_cal ==
+                         v.noise_cal * Noise.asp_ratio *
+                             sqrtf((1 + v.asp_pole) / (1 - v.asp_pole)));
+    return 0;
 }
 
-static void test_breath_bandwidth_floor(void)
+static int test_breath_bandwidth_floor(void)
 {
     struct synth v;
     struct voice voice;
@@ -2227,73 +2146,79 @@ static void test_breath_bandwidth_floor(void)
                   fabsf(v.curr_BW[1] - k->b2 * r.bw12) < 0.001f;
         }
     }
-    check(ok, "default bandwidth scaling already meets the full breath floor");
+    TEST_ASSERT_TRUE(ok);
     r.bw12 = 1;
     r.breath = 1;
     set_tract(&v, &r, k, d, b, 0, 0, 0, 0, k);
-    check(v.curr_BW[0] > k->b1 && v.curr_BW[1] > k->b2,
-          "breath floor remains active at lower bandwidth settings");
+    TEST_ASSERT_TRUE(v.curr_BW[0] > k->b1 && v.curr_BW[1] > k->b2);
+    return 0;
+}
+
+static int test_acoustics(void)
+{
+    TEST_VERIFY(test_pause_only_at_punctuation);
+    TEST_VERIFY(test_no_doubled_consonants);
+    TEST_VERIFY(test_common_words_come_from_the_dictionary);
+    TEST_VERIFY(test_dictionary_holds_forty_thousand_words);
+    TEST_VERIFY(test_apostrophes);
+    TEST_VERIFY(test_wind_pronunciation);
+    TEST_VERIFY(test_aspiration_source_calibration);
+    TEST_VERIFY(test_breath_bandwidth_floor);
+    TEST_VERIFY(test_ing_suffix_is_unstressed_in_rule_words);
+    TEST_VERIFY(test_function_words_are_unstressed);
+    TEST_VERIFY(test_speaking_rate);
+    TEST_VERIFY(test_speaking_pitch_is_a_young_woman);
+    TEST_VERIFY(test_f0_follows_the_fujisaki_accent_response);
+    TEST_VERIFY(test_long_text_is_not_cut);
+    TEST_VERIFY(test_target_composition);
+    TEST_VERIFY(test_measure_matches_render);
+    TEST_VERIFY(test_reset_preserves_voice_calibration);
+    TEST_VERIFY(test_rule9_looks_past_a_sonorant);
+    TEST_VERIFY(test_rule9_factors);
+    TEST_VERIFY(test_rule2_covers_the_rhyme);
+    TEST_VERIFY(test_flap_has_its_own_duration);
+    TEST_VERIFY(test_diphthong_offglide_b1);
+    TEST_VERIFY(test_sibilant_levels_match_jongman);
+    TEST_VERIFY(test_rate_normalized_parallel_f6);
+    TEST_VERIFY(test_glottal_aliasing);
+    TEST_VERIFY(test_lf_source);
+    TEST_VERIFY(test_lf_shape_parameters_control_the_spectrum);
+    TEST_VERIFY(test_lf_voice_render);
+    TEST_VERIFY(test_jitter_and_shimmer);
+    TEST_VERIFY(test_noise_follows_live_voicing);
+    TEST_VERIFY(test_source_continuity);
+    TEST_VERIFY(test_source_clock);
+    TEST_VERIFY(test_source_shape_continuity);
+    TEST_VERIFY(test_nasal_source_continuity);
+    TEST_VERIFY(test_nasal_tract_continuity);
+    TEST_VERIFY(test_voiceless_stops_are_aspirated);
+    TEST_VERIFY(test_voiced_stops_have_no_silent_gap);
+    TEST_VERIFY(test_stop_vot_and_closure_voicing);
+    TEST_VERIFY(test_stops_before_consonants_are_not_aspirated);
+    TEST_VERIFY(test_rule_words_keep_full_vowels);
+    TEST_VERIFY(test_f1_at_stop_release);
+    TEST_VERIFY(test_substrate_glides_between_vowels);
+    TEST_VERIFY(test_substrate_locus_blend_for_labials);
+    TEST_VERIFY(test_substrate_hh_glides_between_vowels);
+    TEST_VERIFY(test_substrate_leaves_other_consonants_alone);
+    TEST_VERIFY(test_burst_onset_is_abrupt);
+    TEST_VERIFY(test_final_frication_is_not_faded);
+    TEST_VERIFY(test_weak_fricative_levels_match_jongman);
+    TEST_VERIFY(test_unstressed_vowels_keep_their_quality);
+    TEST_VERIFY(test_word_boundaries);
+    TEST_VERIFY(test_word_final_z_voicing);
+    TEST_VERIFY(test_transition_runs_during_aspiration);
+    TEST_VERIFY(test_word_initial_vowel_is_laryngealized);
+    TEST_VERIFY(test_formants_stay_ordered);
+    TEST_VERIFY(test_velar_burst_before_front_vowel);
+    TEST_VERIFY(test_phrase_tunes);
+    TEST_VERIFY(test_vowels_match_hillenbrand_women);
+    return 0;
 }
 
 int main(void)
 {
-    test_pause_only_at_punctuation();
-    test_no_doubled_consonants();
-    test_common_words_come_from_the_dictionary();
-    test_dictionary_holds_forty_thousand_words();
-    test_apostrophes();
-    test_wind_pronunciation();
-    test_aspiration_source_calibration();
-    test_breath_bandwidth_floor();
-    test_ing_suffix_is_unstressed_in_rule_words();
-    test_function_words_are_unstressed();
-    test_speaking_rate();
-    test_speaking_pitch_is_a_young_woman();
-    test_f0_follows_the_fujisaki_accent_response();
-    test_long_text_is_not_cut();
-    test_target_composition();
-    test_measure_matches_render();
-    test_reset_preserves_voice_calibration();
-    test_rule9_looks_past_a_sonorant();
-    test_rule9_factors();
-    test_rule2_covers_the_rhyme();
-    test_flap_has_its_own_duration();
-    test_diphthong_offglide_b1();
-    test_sibilant_levels_match_jongman();
-    test_rate_normalized_parallel_f6();
-    test_glottal_aliasing();
-    test_lf_source();
-    test_lf_shape_parameters_control_the_spectrum();
-    test_lf_voice_render();
-    test_jitter_and_shimmer();
-    test_noise_follows_live_voicing();
-    test_source_continuity();
-    test_source_clock();
-    test_source_shape_continuity();
-    test_nasal_source_continuity();
-    test_nasal_tract_continuity();
-    test_voiceless_stops_are_aspirated();
-    test_voiced_stops_have_no_silent_gap();
-    test_stop_vot_and_closure_voicing();
-    test_stops_before_consonants_are_not_aspirated();
-    test_rule_words_keep_full_vowels();
-    test_f1_at_stop_release();
-    test_substrate_glides_between_vowels();
-    test_substrate_locus_blend_for_labials();
-    test_substrate_hh_glides_between_vowels();
-    test_substrate_leaves_other_consonants_alone();
-    test_burst_onset_is_abrupt();
-    test_final_frication_is_not_faded();
-    test_weak_fricative_levels_match_jongman();
-    test_unstressed_vowels_keep_their_quality();
-    test_word_boundaries();
-    test_word_final_z_voicing();
-    test_transition_runs_during_aspiration();
-    test_word_initial_vowel_is_laryngealized();
-    test_formants_stay_ordered();
-    test_velar_burst_before_front_vowel();
-    test_phrase_tunes();
-    test_vowels_match_hillenbrand_women();
-    printf("%d of %d checks passed\n", runs - fails, runs);
-    return fails != 0;
+    TEST_VERIFY(test_acoustics);
+    printf("%d tests passed\n", tests_run);
+    return tests_failed != 0;
 }

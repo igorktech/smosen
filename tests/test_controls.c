@@ -1,7 +1,7 @@
 #include "../src/synth_plan.c"
 #include "../src/synth.c"
 #include "../src/tts.h"
-#include <assert.h>
+#include "test.h"
 #include <fenv.h>
 #include <limits.h>
 #include <stdio.h>
@@ -9,7 +9,7 @@
 
 static struct synth s;
 
-static void target(const struct tts_controls *c, float f[3])
+static int target(const struct tts_controls *c, float f[3])
 {
     struct voice v;
     tts_voice_from_controls(&v, c);
@@ -18,11 +18,12 @@ static void target(const struct tts_controls *c, float f[3])
     SegPros pr = {.dur = 300, .f0a = v.pitch, .f0b = v.pitch};
     r.k = &synth_phones[PH_AA];
     r.prev_index = r.next_index = r.sub_v1 = r.sub_v2 = -1;
-    assert(phoneme_setup(&s, &r, &pr, PRIMARY));
+    TEST_ASSERT_TRUE(phoneme_setup(&s, &r, &pr, PRIMARY));
     memcpy(f, s.curr_F, 3 * sizeof *f);
+    return 0;
 }
 
-int main(void)
+static int test_controls(void)
 {
     struct tts_controls c;
     struct voice v, old;
@@ -35,37 +36,37 @@ int main(void)
     int n = tts_measure(text, &old);
     int16_t *a = malloc((size_t)n * sizeof *a),
             *b = malloc((size_t)n * sizeof *b);
-    assert(a && b && n > 0 && n == tts_measure(text, &v));
-    assert(tts_speak(&s, text, &old, a, n) == n);
-    assert(tts_speak(&s, text, &v, b, n) == n);
-    assert(!memcmp(a, b, (size_t)n * sizeof *a));
+    TEST_ASSERT_TRUE(a && b && n > 0 && n == tts_measure(text, &v));
+    TEST_ASSERT_TRUE(tts_speak(&s, text, &old, a, n) == n);
+    TEST_ASSERT_TRUE(tts_speak(&s, text, &v, b, n) == n);
+    TEST_ASSERT_TRUE(!memcmp(a, b, (size_t)n * sizeof *a));
     free(a);
     free(b);
 
     float base[3], changed[3];
-    target(&c, base);
+    TEST_ASSERT_TRUE(target(&c, base) == 0);
     c.mouth = 110;
-    target(&c, changed);
-    assert(fabsf(changed[0] / base[0] - 1.1f) < 1e-6f);
-    assert(changed[1] == base[1] && changed[2] == base[2]);
+    TEST_ASSERT_TRUE(target(&c, changed) == 0);
+    TEST_ASSERT_TRUE(fabsf(changed[0] / base[0] - 1.1f) < 1e-6f);
+    TEST_ASSERT_TRUE(changed[1] == base[1] && changed[2] == base[2]);
     c.mouth = 100;
     c.throat = 90;
-    target(&c, changed);
-    assert(fabsf(changed[1] / base[1] - .9f) < 1e-6f);
-    assert(changed[0] == base[0] && changed[2] == base[2]);
+    TEST_ASSERT_TRUE(target(&c, changed) == 0);
+    TEST_ASSERT_TRUE(fabsf(changed[1] / base[1] - .9f) < 1e-6f);
+    TEST_ASSERT_TRUE(changed[0] == base[0] && changed[2] == base[2]);
     c = (struct tts_controls){INT_MAX, INT_MIN, INT_MAX, INT_MIN};
     tts_voice_from_controls(&v, &c);
-    assert(v.pitch == 300 && v.speed == 139);
-    assert(v.formant_scale[0] == 1.15f && v.formant_scale[1] == .85f);
+    TEST_ASSERT_TRUE(v.pitch == 300 && v.speed == 139);
+    TEST_ASSERT_TRUE(v.formant_scale[0] == 1.15f && v.formant_scale[1] == .85f);
     tts_voice_from_controls(&v, NULL);
-    assert(v.pitch == 185 && v.speed == 104 && v.mouth == 100);
+    TEST_ASSERT_TRUE(v.pitch == 185 && v.speed == 104 && v.mouth == 100);
     tts_default_controls(&c);
     c.speed = 150;
     tts_voice_from_controls(&v, &c);
-    assert(tts_measure(text, &v) < n);
+    TEST_ASSERT_TRUE(tts_measure(text, &v) < n);
     c.speed = 75;
     tts_voice_from_controls(&v, &c);
-    assert(tts_measure(text, &v) > n);
+    TEST_ASSERT_TRUE(tts_measure(text, &v) > n);
 
     const char *texts[] = {"Cup.", "A cup of tea.", "Please play the piano.",
                            "She sees three soft feathers.",
@@ -77,16 +78,17 @@ int main(void)
         tts_voice_from_controls(&v, &c);
         for (unsigned i = 0; i < sizeof texts / sizeof *texts; i++) {
             n = tts_measure(texts[i], &v);
-            assert(n > 0);
+            TEST_ASSERT_TRUE(n > 0);
             a = malloc(((size_t)n + 2) * sizeof *a);
-            assert(a);
+            TEST_ASSERT_TRUE(a);
             a[0] = a[n + 1] = 12345;
             feclearexcept(FE_ALL_EXCEPT);
-            assert(tts_speak(&s, texts[i], &v, a + 1, n) == n);
-            assert(a[0] == 12345 && a[n + 1] == 12345);
-            assert(!fetestexcept(FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW));
+            TEST_ASSERT_TRUE(tts_speak(&s, texts[i], &v, a + 1, n) == n);
+            TEST_ASSERT_TRUE(a[0] == 12345 && a[n + 1] == 12345);
+            TEST_ASSERT_TRUE(
+                !fetestexcept(FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW));
             for (int j = 1; j <= n; j++)
-                assert(a[j] != INT16_MIN && a[j] != INT16_MAX);
+                TEST_ASSERT_TRUE(a[j] != INT16_MIN && a[j] != INT16_MAX);
             free(a);
             cases++;
         }
@@ -95,4 +97,11 @@ int main(void)
            "control-corner renders passed at %d Hz\n",
            cases, SYNTH_SAMPLE_RATE);
     return 0;
+}
+
+int main(void)
+{
+    TEST_VERIFY(test_controls);
+    printf("%d tests passed\n", tests_run);
+    return tests_failed != 0;
 }
