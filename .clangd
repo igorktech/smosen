@@ -1,0 +1,8 @@
+CompileFlags:
+  Add: [-std=c99, -Wall, -Wextra, -pedantic]
+---
+If:
+  PathMatch: .*\.cpp
+CompileFlags:
+  Remove: [-std=*]
+  Add: [-std=c++11]
