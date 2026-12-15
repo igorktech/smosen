@@ -3,7 +3,7 @@
 
 void tts_default_controls(struct tts_controls *c)
 {
-    *c = (struct tts_controls){185, 100, 100, 100};
+    *c = (struct tts_controls){SYNTH_DEFAULT_PITCH, 100, 100, 100};
 }
 
 static int bound_control(int x, int lo, int hi)
@@ -22,7 +22,6 @@ void tts_voice_from_controls(struct voice *v,
     v->pitch = bound_control(c.pitch, 100, 300);
     int rate = bound_control(c.speed, 75, 150);
     v->speed = (10400 + rate / 2) / rate;
-    v->throat = 92;
     v->formant_scale[0] = bound_control(c.mouth, 85, 115) / 100.0f;
     v->formant_scale[1] = bound_control(c.throat, 85, 115) / 100.0f;
 }

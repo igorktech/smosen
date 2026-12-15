@@ -77,20 +77,21 @@ static int short_liquid(void)
         }
         if (i == 2) {
             liquid_prefix = r.voice_start;
-            TEST_ASSERT_TRUE(liquid_prefix == u.offset[3] - u.offset[2]);
-            TEST_ASSERT_TRUE(release.done < release.total_dur);
+            TEST_ASSERT_TRUE(liquid_prefix > 0 && liquid_prefix < r.render_dur);
+            TEST_ASSERT_TRUE(r.render_dur - liquid_prefix >= r.render_dur / 2);
+            TEST_ASSERT_TRUE(release.done == release.total_dur);
 
             TEST_ASSERT_TRUE(syn.curr_F[1] < 1500.0f * r.ts[1]);
         }
         if (i == 3) {
             vowel_prefix = r.voice_start;
-            TEST_ASSERT_TRUE(vowel_prefix > 0 && vowel_prefix < r.render_dur);
+            TEST_ASSERT_TRUE(vowel_prefix == 0);
             TEST_ASSERT_TRUE(release.done == release.total_dur);
         }
     }
     TEST_ASSERT_TRUE(syn.out_len == count && burst_start == u.offset[2]);
     double release_ms = (liquid_prefix + vowel_prefix) * 1000.0 / SYNTH_SR;
-    TEST_ASSERT_TRUE(fabs(release_ms - 56.0) <= 1000.0 / SYNTH_SR);
+    TEST_ASSERT_TRUE(fabs(release_ms - 13.0) <= 1000.0 / SYNTH_SR);
     printf("ATLAS: %.3f ms L + %.3f ms vowel carry %.3f ms release; no extra "
            "interval\n",
            liquid_prefix * 1000.0 / SYNTH_SR, vowel_prefix * 1000.0 / SYNTH_SR,
@@ -122,9 +123,73 @@ static int closure_budget(void)
     return 0;
 }
 
+static int test_vowel_room(void)
+{
+    const char *cases[] = {"make a wish", "check it out", "kitchen",
+                           "computer",    "a cup of tea", "play",
+                           "tree",        "school",       "pick a card",
+                           "prepare",     "cry",          "clay"};
+    const int speeds[] = {75, 100, 150};
+    for (int source = 0; source < 2; ++source)
+        for (int j = 0; j < 3; ++j)
+            for (size_t t = 0; t < sizeof cases / sizeof cases[0]; ++t) {
+                struct tts_controls controls;
+                struct voice v;
+                struct utt u;
+                struct event ev[64];
+                SegPros pr[64];
+                SegRun r, carry = {0};
+                tts_default_controls(&controls);
+                controls.speed = speeds[j];
+                tts_voice_from_controls(&v, &controls);
+                v.source = source;
+                synth_init(&syn, &v);
+                int n = text_to_phonemes(cases[t], ev, 64);
+                TEST_ASSERT_TRUE(n > 0 && n <= 64);
+                int size = synth_plan_utterance(&v, ev, n, &u, pr);
+                TEST_ASSERT_TRUE(size > 0 && size == synth_measure(&v, ev, n));
+                int16_t *audio = calloc((size_t)size, sizeof(*audio));
+                TEST_ASSERT_TRUE(audio);
+                syn.out = audio;
+                syn.out_cap = size;
+                for (int i = 0; i < n; ++i) {
+                    synth_plan_segment(&u, i, &r);
+                    render_phoneme(&syn, &r, pr + i, r.stress, &carry);
+                    TEST_ASSERT_TRUE(syn.out_len == u.offset[i + 1]);
+                    if ((id(r.k) == PH_L || id(r.k) == PH_R) && r.voice_start) {
+                        int half = r.render_dur / 2;
+                        int limit = 24 * SYNTH_SAMPLE_RATE / 1000;
+                        TEST_ASSERT_TRUE(r.render_dur - r.voice_start >=
+                                         (half < limit ? half : limit));
+                        TEST_ASSERT_TRUE(carry.done == carry.total_dur);
+                    }
+                    if ((r.k->flags & F_VOWEL) && r.voice_start) {
+                        int left = r.render_dur - r.voice_start;
+                        TEST_ASSERT_TRUE(left >= r.render_dur / 3 &&
+                                         left >= SYNTH_SAMPLE_RATE / 50);
+                        int peak = 0;
+                        for (int k = syn.out_len - left; k < syn.out_len; k++)
+                            if (abs(audio[k]) > peak)
+                                peak = abs(audio[k]);
+                        TEST_ASSERT_TRUE(peak > 50);
+                    }
+                }
+                free(audio);
+            }
+    return 0;
+}
+
 static int test_release(void)
 {
     const char *texts[] = {
+        "Sip. Zip. Cup. Soap. Stop. The bear will sleep.",
+        "Butter, water, city, ladder. Can I get a little water?",
+        "She made a better meal. Many sunny days.",
+        "Feel the moon. A banana. Summer rain. Sing a little.",
+        "A bear, a pear, a berry and a bell.",
+        "A day, a goat, a moon. We know the way home.",
+        "Sell the red cup. Sip or zip?",
+        "The warm wind moved gently through the garden.",
         "Wind the clock.",
         "Please wind the clock. She winds her watch every morning.",
         "Say clay again.",
@@ -164,6 +229,7 @@ static int test_release(void)
 
 int main(void)
 {
+    TEST_VERIFY(test_vowel_room);
     TEST_VERIFY(test_release);
     printf("%d tests passed\n", tests_run);
     return tests_failed != 0;

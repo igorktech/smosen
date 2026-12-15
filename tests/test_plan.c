@@ -196,9 +196,11 @@ static int test_plan(void)
             ev[i].word_start = (value >> 20) & 1;
             ev[i].tune = (unsigned char)((value >> 24) % 3);
         }
+        v.speed = 10 + trial % 991;
         int total = synth_plan_utterance(&v, ev, n, &u, pr);
         TEST_ASSERT_TRUE(total >= 0 && u.offset[0] == 0 &&
                          u.offset[n] == total);
+        TEST_ASSERT_TRUE(synth_measure(&v, ev, n) == total);
         for (int i = 0; i < n; i++)
             len[i] = u.offset[i + 1] - u.offset[i];
         for (int i = 0; i < n; i++) {

@@ -1,4 +1,5 @@
 #include "text.h"
+#include "synth.h"
 #include "nrl.h"
 #include "words.h"
 #include <ctype.h>
@@ -102,20 +103,33 @@ static int pause(int c)
     return c && strchr(".,;:!?()", c) != 0;
 }
 
-static int in_word(const unsigned char *s, int len)
+static const unsigned char *token_start(const unsigned char *s)
 {
-    return isalpha(*s) || (*s == '\'' && len > 0 && isalpha(s[1]));
+    while (*s && !pause(*s) && !isalpha(*s) && !isdigit(*s))
+        ++s;
+    return s;
 }
 
 static const unsigned char *next_word(const unsigned char *s, char w[64])
 {
     int len = 0;
-    while (*s && !pause(*s) && !isalpha(*s))
-        s++;
-    while (in_word(s, len)) {
+    s = token_start(s);
+    while (*s) {
+        int step = 1;
+        if (!isalpha(*s)) {
+            if (!len)
+                break;
+            if (s[0] == 0xe2 && s[1] == 0x80 && (s[2] == 0x99 || s[2] == 0x98))
+                step = 3;
+            else if (*s != '\'')
+                break;
+            if (!isalpha(s[step]))
+                break;
+        }
         if (len == 63)
             return NULL;
-        w[len++] = (char)toupper(*s++);
+        w[len++] = step == 3 ? '\'' : (char)toupper(*s);
+        s += step;
     }
     w[len] = '\0';
     return s;
@@ -154,6 +168,69 @@ static unsigned pronunciation(const char *w, const unsigned char *following)
                : WORDS_DEFAULT;
 }
 
+#define LISTED(w, list) in_list(w, list, sizeof(list) / sizeof((list)[0]))
+
+/* Small cardinals, otherwise read identifiers one digit at a time. */
+static const unsigned char *number(const unsigned char *s, char w[64],
+                                   int continued)
+{
+    static const char *const small[] = {
+        "ZERO",    "ONE",     "TWO",       "THREE",    "FOUR",
+        "FIVE",    "SIX",     "SEVEN",     "EIGHT",    "NINE",
+        "TEN",     "ELEVEN",  "TWELVE",    "THIRTEEN", "FOURTEEN",
+        "FIFTEEN", "SIXTEEN", "SEVENTEEN", "EIGHTEEN", "NINETEEN"};
+    static const char *const tens[] = {"TWENTY", "THIRTY",  "FORTY",  "FIFTY",
+                                       "SIXTY",  "SEVENTY", "EIGHTY", "NINETY"};
+    int a = *s++ - '0';
+    if (!continued && a && isdigit(*s) && !isdigit(s[1])) {
+        if (a == 1) {
+            strcpy(w, small[10 + *s - '0']);
+            return s + 1;
+        }
+        strcpy(w, tens[a - 2]);
+        return s + (*s == '0');
+    }
+    strcpy(w, small[a]);
+    return s;
+}
+
+/* Return a dictionary spelling with the requested pronunciation. */
+static const char *reading(const char *w, const char *prev,
+                           const unsigned char *s)
+{
+    static const char *const articles[] = {"A",     "AN",   "THE",  "MY",
+                                           "HIS",   "HER",  "YOUR", "OUR",
+                                           "THEIR", "THIS", "THAT"};
+    static const char *const modal[] = {
+        "TO", "WILL", "CAN", "COULD", "WOULD", "MUST", "SHOULD", "DID", "DO"};
+    if (!strcmp(w, "RECORD") && LISTED(prev, articles))
+        return NULL; /* noun has no alternative spelling in the lexicon */
+    if (!strcmp(w, "READ")) {
+        if (LISTED(prev, modal))
+            return "REED";
+        char next[64];
+        for (int j = 0; j < 4; ++j) {
+            s = next_word(s, next);
+            if (!s || !next[0])
+                break;
+            if (!strcmp(next, "EVERY") || !strcmp(next, "DAILY") ||
+                !strcmp(next, "OFTEN"))
+                return "REED";
+        }
+    }
+    return w;
+}
+
+static int content_word(const char *w)
+{
+    static const char *const weak[] = {
+        "A",    "AN",   "THE", "AND",  "OR",  "BUT",  "TO",   "OF",  "FOR",
+        "IN",   "AT",   "ON",  "IS",   "ARE", "WAS",  "WERE", "DO",  "DID",
+        "DOES", "HAVE", "HAS", "HAD",  "CAN", "WILL", "I",    "WE",  "YOU",
+        "HE",   "SHE",  "IT",  "THEY", "ME",  "US",   "HIM",  "HER", "THEM"};
+    return !LISTED(w, weak);
+}
+
 const char *text_phrase(const char *text, struct event *out, int max, int *n)
 {
     const unsigned char *s = (const unsigned char *)text;
@@ -167,8 +244,24 @@ const char *text_phrase(const char *text, struct event *out, int max, int *n)
     if (!text || max < 0 || (!out && max > 0))
         return NULL;
     *n = 0;
+    static const char *const wh[] = {"WHO",   "WHAT", "WHERE", "WHEN", "WHY",
+                                     "WHICH", "HOW",  "WHOSE", "WHOM"};
+    char prev[64] = {0};
+    int question = 0, mixed = 0, continued = 0, words = 0;
+    for (const unsigned char *q = s; *q && !pause(*q); ++q)
+        if (islower(*q)) {
+            mixed = 1;
+            break;
+        }
     while (*s && !pause(*s)) {
-        s = next_word(s, w);
+        const unsigned char *token = token_start(s);
+        if (isdigit(*token)) {
+            s = number(token, w, continued && token == s);
+            continued = isdigit(*s);
+        } else {
+            continued = 0;
+            s = next_word(token, w);
+        }
         if (!s) {
             *n = -1;
             return NULL;
@@ -176,9 +269,39 @@ const char *text_phrase(const char *text, struct event *out, int max, int *n)
         if (!w[0])
             break;
         start = *n;
-        int k = word(w, pronunciation(w, s),
-                     out ? out + (*n < max ? *n : max) : NULL,
-                     *n < max ? max - *n : 0, &last);
+        struct event *dst = out ? out + (start < max ? start : max) : NULL;
+        int room = start < max ? max - start : 0;
+        int k;
+        if (!words)
+            question = LISTED(w, wh);
+        if (words < 2)
+            words++;
+        int emphasis = mixed && isupper(token[0]) && isupper(token[1]);
+        for (const unsigned char *q = token; emphasis && q < s; ++q)
+            if (islower(*q))
+                emphasis = 0;
+        int content = content_word(w);
+        const char *choice = reading(w, prev, s);
+        strcpy(prev, w);
+        if (!choice) {
+            static const Phoneme noun[] = {PH_R, PH_EH, PH_K, PH_ER, PH_D};
+            k = sizeof noun / sizeof noun[0];
+            for (int j = 0; j < k; ++j)
+                put(dst, room, j, noun[j], j == 1);
+        } else {
+            if (choice != w)
+                strcpy(w, choice);
+            k = word(w, pronunciation(w, s), dst, room, &last);
+        }
+        /* A truncated event list must match the full prefix. Never
+         * retroactively flag an unstressed vowel based on later events. */
+        if (content || emphasis)
+            for (int j = 0; j < k && j < room; ++j)
+                if (phoneme_is_vowel(dst[j].ph) &&
+                    (dst[j].stress == 1 || (emphasis && !content))) {
+                    dst[j].tune = emphasis ? TUNE_FOCUS : TUNE_CONTENT;
+                    break;
+                }
 
         if (k > INT_MAX - 1 - *n) {
             *n = -1;
@@ -195,6 +318,8 @@ const char *text_phrase(const char *text, struct event *out, int max, int *n)
             tune = TUNE_RISE;
         else if ((*s == '.' || *s == '!') && tune != TUNE_RISE)
             tune = TUNE_FALL;
+    if (question && words > 1 && tune == TUNE_RISE)
+        tune = TUNE_FALL;
     if (*n) {
         put(out, max, *n, PH_SIL, 0);
         if (*n < max)

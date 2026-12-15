@@ -4,7 +4,7 @@ CXXFLAGS ?= -std=c++11 -O2 -Wall -Wextra -pedantic
 LDLIBS   ?= -lm
 SR       ?= 22050
 BUILD    ?= build
-CPPFLAGS += -DSYNTH_SAMPLE_RATE=$(SR)
+override CPPFLAGS += -DSYNTH_SAMPLE_RATE=$(SR)
 
 SRC = src/phoneme.c src/nrl.c src/words.c src/text.c src/synth.c src/synth_plan.c src/tts.c
 HDR = $(wildcard src/*.h) src/rules.inc
@@ -14,8 +14,9 @@ FORMAT_FILES = main.c ui/ui.c $(wildcard src/*.c src/*.h tests/*.c tests/*.h tes
 quote = '$(subst ','"'"',$(1))'
 RAYLIB_CFLAGS = $(shell pkg-config --cflags raylib 2>/dev/null)
 RAYLIB_LIBS = $(shell pkg-config --libs raylib 2>/dev/null)
-CONTROLS ?=
-TEXT  ?= This is smosen, a small text to speech engine. It creates a voice using speech rules and formant synthesis. Four controls let you adjust pitch, speed, mouth, and throat. No neural models or internet connection are needed.
+ifneq ($(origin TEXT),undefined)
+WAV_TEXT = $(call quote,$(value TEXT))
+endif
 
 all: $(BUILD)/smosen
 
@@ -25,45 +26,44 @@ $(BUILD):
 $(BUILD)/smosen: main.c $(SRC) $(HDR) FORCE | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) main.c $(SRC) -o $@ $(LDLIBS)
 
+wav: $(BUILD)/smosen
+	$(BUILD)/smosen $(CONTROLS) -- $(WAV_TEXT) > $(BUILD)/demo.wav
+
 ui: $(BUILD)/smosen-ui
 
-$(BUILD)/smosen-ui: ui/ui.c $(SRC) $(HDR) FORCE | $(BUILD)
-	@pkg-config --atleast-version=5.5 raylib || { echo "Install raylib 5.5+ and pkg-config to build the optional UI." >&2; exit 1; }
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(RAYLIB_CFLAGS) ui/ui.c $(SRC) -o $@ $(RAYLIB_LIBS) $(LDLIBS)
-
-$(BUILD)/test_ui: tests/test_ui.c tests/test.h ui/ui.c $(SRC) $(HDR) FORCE | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(RAYLIB_CFLAGS) tests/test_ui.c $(SRC) -o $@ $(RAYLIB_LIBS) $(LDLIBS)
-
 check-ui: $(BUILD)/test_ui
-	./$(BUILD)/test_ui
+	$(BUILD)/test_ui
 
-wav: $(BUILD)/smosen
-	./$(BUILD)/smosen $(CONTROLS) -- $(call quote,$(value TEXT)) > $(BUILD)/demo.wav
+check-raylib:
+	@pkg-config --atleast-version=5.5 raylib || { echo "Install raylib 5.5+ and pkg-config to build the optional UI." >&2; exit 1; }
 
-$(addprefix $(BUILD)/test_,api stability): $(BUILD)/%: tests/%.c $(SRC) $(HDR) tests/test.h FORCE | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(SRC) -o $@ $(LDLIBS)
+$(BUILD)/smosen-ui: ui/ui.c $(SRC) $(HDR) FORCE | $(BUILD) check-raylib
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(RAYLIB_CFLAGS) $< $(SRC) -o $@ $(RAYLIB_LIBS) $(LDLIBS)
 
-$(addprefix $(BUILD)/test_,acoustics controls release): $(BUILD)/%: tests/%.c $(SRC) $(HDR) tests/test.h FORCE | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(filter-out src/synth.c src/synth_plan.c,$(SRC)) -o $@ $(LDLIBS)
+$(BUILD)/test_ui: tests/test_ui.c tests/test.h ui/ui.c $(SRC) $(HDR) FORCE | $(BUILD) check-raylib
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(RAYLIB_CFLAGS) $< $(SRC) -o $@ $(RAYLIB_LIBS) $(LDLIBS)
 
-$(BUILD)/test_plan: tests/test_plan.c $(SRC) $(HDR) tests/test.h FORCE | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(filter-out src/synth_plan.c,$(SRC)) -o $@ $(LDLIBS)
+# A few tests include engine files to exercise internal functions.
+$(BUILD)/test_plan: INCLUDED_SRC = src/synth_plan.c
+$(addprefix $(BUILD)/test_,acoustics controls release): INCLUDED_SRC = src/synth.c src/synth_plan.c
+$(TEST_BINS): $(BUILD)/%: tests/%.c $(SRC) $(HDR) tests/test.h FORCE | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(filter-out $(INCLUDED_SRC),$(SRC)) -o $@ $(LDLIBS)
 
 $(BUILD)/test_wav: tests/test_wav.c tests/test.h FORCE | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< -o $@ $(LDLIBS)
 
 check-cli: $(BUILD)/smosen $(BUILD)/test_wav
-	sh tests/test_cli.sh ./$(BUILD)/smosen ./$(BUILD)/test_wav
+	sh tests/test_cli.sh $(BUILD)/smosen $(BUILD)/test_wav
 
 check-bounds: $(SRC) $(HDR) tests/test_bounds.c tests/test.h | $(BUILD)
 	@set -e; for ncas in 6 7 8 50; do \
 	    $(CC) $(CPPFLAGS) $(CFLAGS) -DSYNTH_NCAS=$$ncas \
 	        tests/test_bounds.c $(SRC) -o $(BUILD)/test_bounds $(LDLIBS); \
-	    ./$(BUILD)/test_bounds; \
+	    $(BUILD)/test_bounds; \
 	done
 
 check: check-cli check-bounds $(TEST_BINS)
-	@set -e; for test in $(TEST_BINS); do ./$$test; done
+	@set -e; for test in $(TEST_BINS); do $$test; done
 
 check-cpp: tests/test_cpp.cpp tests/test.h $(SRC) $(HDR)
 	@set -e; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' 0 HUP INT TERM; \
@@ -89,8 +89,10 @@ check-clangd:
 	@set -e; for file in $(filter-out src/words.c,$(filter %.c %.cpp,$(FORMAT_FILES))); do clangd --check="$$file" --log=error; done
 
 clean:
-	rm -rf $(BUILD)
+	rm -rf "$(BUILD)"
 
+# Honor changes to sample rate, capacity and compiler flags on every build.
 FORCE:
 
-.PHONY: ui check-ui all wav check check-cli check-bounds check-cpp check-release check-sanitize format check-format check-clangd clean FORCE
+.PHONY: all wav ui clean format FORCE
+.PHONY: check check-cli check-bounds check-cpp check-raylib check-ui check-release check-sanitize check-format check-clangd

@@ -26,18 +26,15 @@ static int target(const struct tts_controls *c, float f[3])
 static int test_controls(void)
 {
     struct tts_controls c;
-    struct voice v, old;
+    struct voice v;
     tts_default_controls(&c);
     tts_voice_from_controls(&v, &c);
-    synth_default_voice(&old);
-    old.pitch = 185;
-    old.throat = 92;
     const char *text = "Hello. This is smosen. A cup of tea.";
-    int n = tts_measure(text, &old);
+    int n = tts_measure(text, NULL);
     int16_t *a = malloc((size_t)n * sizeof *a),
             *b = malloc((size_t)n * sizeof *b);
     TEST_ASSERT_TRUE(a && b && n > 0 && n == tts_measure(text, &v));
-    TEST_ASSERT_TRUE(tts_speak(&s, text, &old, a, n) == n);
+    TEST_ASSERT_TRUE(tts_speak(&s, text, NULL, a, n) == n);
     TEST_ASSERT_TRUE(tts_speak(&s, text, &v, b, n) == n);
     TEST_ASSERT_TRUE(!memcmp(a, b, (size_t)n * sizeof *a));
     free(a);

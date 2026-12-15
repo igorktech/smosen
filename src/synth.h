@@ -1,7 +1,8 @@
 #ifndef SMOSEN_SYNTH_H
 #define SMOSEN_SYNTH_H
 
-#define SYNTH_VERSION "0.3.0"
+#define SYNTH_VERSION "0.4.0"
+#define SYNTH_DEFAULT_PITCH 185
 
 #include "phoneme.h"
 #include <stddef.h>
@@ -65,7 +66,8 @@ typedef struct {
 } NoiseGen;
 
 typedef struct {
-    float dur, f0a, f0b, imp, ph, pt, avd;
+    float dur, f0a, f0b, imp;
+    float avd;
 } SegPros;
 
 struct synth {
@@ -94,6 +96,15 @@ struct synth {
     void (*on_phone)(int i, int t0, int t1, void *user);
     void *on_phone_user;
     int ncas;
+    /* Across phones, cleared on a real pause or reset. */
+    struct {
+        float pressure, constriction, opening, effort, velum;
+        float velocity[3];
+        float cycle_drift;
+        float nasal_zero;
+        float pulse_low;
+        float pulse_depth;
+    } motion;
     float par_ref_lut[6][64];
 };
 

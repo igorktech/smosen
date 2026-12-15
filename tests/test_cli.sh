@@ -32,4 +32,7 @@ expect_invalid --unknown 1
 "$cli" --help > "$tmp/out" 2> "$tmp/help"
 test ! -s "$tmp/out"
 test -s "$tmp/help"
+"$cli" --version > "$tmp/version" 2> "$tmp/error"
+grep -Eq '^Smosen [0-9]+\.[0-9]+\.[0-9]+$' "$tmp/version"
+test ! -s "$tmp/error"
 echo 'CLI defaults, controls, raw/WAV output and invalid options passed'

@@ -80,14 +80,20 @@ int main(int argc, char **argv)
             raw = 1;
             continue;
         }
+        if (!strcmp(option, "--version")) {
+            puts("Smosen " SYNTH_VERSION);
+            return 0;
+        }
         if (!strcmp(option, "--help")) {
-            fprintf(stderr,
-                    "usage: smosen [--raw] [--pitch "
-                    "100..300] [--speed 75..150] "
-                    "[--mouth 85..115] [--throat 85..115] [--] text...\n"
-                    "Defaults: 185 Hz, rate 100%%, Mouth/Throat 100%%. "
-                    "Volume is a playback setting. Output: WAV; --raw emits "
-                    "little-endian PCM16.\n");
+            fprintf(
+                stderr,
+                "usage: smosen [--raw] [--pitch 100..300] [--speed 75..150] "
+                "[--mouth 85..115] [--throat 85..115] [--] text...\n"
+                "       smosen --version\n"
+                "Defaults: %d Hz, rate 100%%, Mouth/Throat 100%%. "
+                "Volume is a playback setting. Output: WAV; --raw emits "
+                "little-endian PCM16.\n",
+                SYNTH_DEFAULT_PITCH);
             return 0;
         }
         int *value, lo, hi;

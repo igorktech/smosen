@@ -295,13 +295,25 @@ static void stop_audio(Audio *a)
     a->started = a->duration = 0;
 }
 
+static void prepare_voice(Audio *a, const struct tts_controls *controls)
+{
+    struct voice v;
+    tts_voice_from_controls(&v, controls);
+    if (!a->initialized || a->synth.v.pitch != v.pitch ||
+        a->synth.v.speed != v.speed ||
+        a->synth.v.formant_scale[0] != v.formant_scale[0] ||
+        a->synth.v.formant_scale[1] != v.formant_scale[1]) {
+        synth_init(&a->synth, &v);
+        a->initialized = true;
+    }
+}
+
 static const char *play_audio(Audio *a, const char *text,
                               const struct tts_controls *controls)
 {
     stop_audio(a);
-    struct voice v;
-    tts_voice_from_controls(&v, controls);
-    int count = tts_measure(text, &v);
+    prepare_voice(a, controls);
+    int count = tts_measure(text, &a->synth.v);
     if (count <= 0)
         return count == 0
                    ? "Type some text to begin."
@@ -311,13 +323,6 @@ static const char *play_audio(Audio *a, const char *text,
     int16_t *pcm = malloc((size_t)count * sizeof *pcm);
     if (!pcm)
         return "Not enough memory to prepare speech.";
-    if (!a->initialized || a->synth.v.pitch != v.pitch ||
-        a->synth.v.speed != v.speed ||
-        a->synth.v.formant_scale[0] != v.formant_scale[0] ||
-        a->synth.v.formant_scale[1] != v.formant_scale[1]) {
-        synth_init(&a->synth, &v);
-        a->initialized = true;
-    }
     if (tts_render(&a->synth, text, pcm, count, NULL, NULL) != count) {
         free(pcm);
         return "Could not prepare speech. Try shorter sentences.";

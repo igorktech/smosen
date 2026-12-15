@@ -23,7 +23,9 @@ typedef enum {
 } Viseme;
 // clang-format on
 
-enum { TUNE_FALL, TUNE_CONTINUE, TUNE_RISE };
+/* Boundary tones stay on SIL. Explicit TUNE_FOCUS on a vowel overrides
+ * the text adapter's TUNE_CONTENT candidates. */
+enum { TUNE_FALL, TUNE_CONTINUE, TUNE_RISE, TUNE_FOCUS, TUNE_CONTENT };
 
 struct event {
     Phoneme ph;
